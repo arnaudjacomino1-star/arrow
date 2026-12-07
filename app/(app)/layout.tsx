@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Logo } from "@/components/Logo";
+import { RestTimer } from "@/components/RestTimer";
 import { TopNav } from "@/components/TopNav";
 import { requireUser } from "@/lib/auth";
 
@@ -35,7 +36,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <TopNav isAdmin={profile.role === "admin"} isStaff={profile.role !== "athlete"} />
         </div>
       </header>
-      <main className="mx-auto max-w-7xl px-4 py-8">{children}</main>
+      <main className="mx-auto max-w-7xl px-4 pb-32 pt-8">{children}</main>
+      <RestTimer />
     </div>
   );
 }

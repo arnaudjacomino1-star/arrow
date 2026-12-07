@@ -58,7 +58,14 @@ export interface SessionExercise {
   rest_sec: number | null;
   notes: string | null;
   done: boolean;
+  set_logs?: SetLog[] | null;
   exercises?: { id: string; name: string } | null;
+}
+
+export interface SetLog {
+  reps: string;
+  load: string;
+  done: boolean;
 }
 
 export interface BodyMeasurement {

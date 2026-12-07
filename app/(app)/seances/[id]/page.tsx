@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ConfirmButton } from "@/components/ConfirmButton";
+import { SetTracker } from "@/components/SetTracker";
 import { requireUser } from "@/lib/auth";
 import { SESSION_STATUS, SPORTS, sportLabel, statusInfo } from "@/lib/constants";
 import type { Profile, SessionComment, SessionExercise, TrainingGroup, WorkoutSession } from "@/lib/types";
@@ -115,7 +116,8 @@ export default async function SeancePage({ params, searchParams }: { params: { i
             ) : (
               <ol className="space-y-2">
                 {items.map((it, i) => (
-                  <li key={it.id} className={`flex items-center gap-3 rounded-lg border px-3 py-2.5 ${it.done ? "border-emerald-600/40 bg-emerald-600/10" : "border-night-600 bg-night-950/50"}`}>
+                  <li key={it.id} className={`rounded-lg border px-3 py-2.5 ${it.done ? "border-emerald-600/40 bg-emerald-600/10" : "border-night-600 bg-night-950/50"}`}>
+                    <div className="flex items-center gap-3">
                     <form action={toggleExerciseDone}>
                       <input type="hidden" name="id" value={it.id} />
                       <input type="hidden" name="session_id" value={s.id} />
@@ -136,7 +138,7 @@ export default async function SeancePage({ params, searchParams }: { params: { i
                       <p className="text-sm text-zinc-400">
                         {[
                           it.sets && it.reps ? `${it.sets} × ${it.reps}` : it.sets ? `${it.sets} séries` : it.reps,
-                          it.load,
+                          it.load ? `prévu ${it.load}` : null,
                           it.rest_sec ? `récup ${it.rest_sec} s` : null,
                         ]
                           .filter(Boolean)
@@ -149,6 +151,17 @@ export default async function SeancePage({ params, searchParams }: { params: { i
                       <input type="hidden" name="session_id" value={s.id} />
                       <button className="text-zinc-500 hover:text-arrow-400" aria-label="Retirer">✕</button>
                     </form>
+                    </div>
+                    <SetTracker
+                      id={it.id}
+                      sessionId={s.id}
+                      sets={it.sets}
+                      reps={it.reps}
+                      load={it.load}
+                      restSec={it.rest_sec}
+                      label={it.exercises?.name ?? it.custom_name ?? "Exercice"}
+                      initial={Array.isArray(it.set_logs) ? it.set_logs : []}
+                    />
                   </li>
                 ))}
               </ol>
@@ -174,7 +187,7 @@ export default async function SeancePage({ params, searchParams }: { params: { i
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                 <input className="input" name="sets" inputMode="numeric" placeholder="Séries" />
                 <input className="input" name="reps" placeholder="Reps / distance" />
-                <input className="input" name="load" placeholder="Charge (kg, %)" />
+                <input className="input" name="load" placeholder="Charge prévue (kg, %)" />
                 <input className="input" name="rest_sec" inputMode="numeric" placeholder="Récup (s)" />
               </div>
               <input className="input" name="notes" placeholder="Notes (tempo, consignes…)" />

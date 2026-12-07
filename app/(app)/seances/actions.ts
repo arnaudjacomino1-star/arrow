@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
+import type { SetLog } from "@/lib/types";
 import { num, str, today } from "@/lib/utils";
 
 export async function createSession(formData: FormData) {
@@ -115,6 +116,20 @@ export async function toggleExerciseDone(formData: FormData) {
   const sessionId = String(formData.get("session_id"));
   const done = formData.get("done") === "true";
   await supabase.from("session_exercises").update({ done: !done }).eq("id", id);
+  revalidatePath(`/seances/${sessionId}`);
+}
+
+// Séries réellement faites (prévu vs fait). Appelée depuis le suivi série par série.
+export async function saveSetLogs(id: string, sessionId: string, logs: SetLog[]) {
+  const { supabase } = await requireUser();
+  const clean = (Array.isArray(logs) ? logs : []).slice(0, 50).map((l) => ({
+    reps: String(l?.reps ?? "").slice(0, 20),
+    load: String(l?.load ?? "").slice(0, 20),
+    done: Boolean(l?.done),
+  }));
+  const done = clean.length > 0 && clean.every((l) => l.done);
+  const { error } = await supabase.from("session_exercises").update({ set_logs: clean, done }).eq("id", id);
+  if (error) throw new Error(error.message);
   revalidatePath(`/seances/${sessionId}`);
 }
 
