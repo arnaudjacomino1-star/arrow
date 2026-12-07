@@ -1,0 +1,190 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { requireUser } from "@/lib/auth";
+import { num, str, today } from "@/lib/utils";
+
+export async function createSession(formData: FormData) {
+  const { supabase, user } = await requireUser();
+  const { data, error } = await supabase
+    .from("workout_sessions")
+    .insert({
+      user_id: user.id,
+      title: str(formData.get("title")) ?? "Séance",
+      date: str(formData.get("date")) ?? today(),
+      sport: str(formData.get("sport")),
+      duration_min: num(formData.get("duration_min")),
+      status: str(formData.get("status")) ?? "prevue",
+    })
+    .select("id")
+    .single();
+  if (error) throw new Error(error.message);
+  revalidatePath("/seances");
+  redirect(`/seances/${data.id}`);
+}
+
+export async function updateSession(formData: FormData) {
+  const { supabase } = await requireUser();
+  const id = String(formData.get("id"));
+  const { error } = await supabase
+    .from("workout_sessions")
+    .update({
+      title: str(formData.get("title")) ?? "Séance",
+      date: str(formData.get("date")) ?? today(),
+      sport: str(formData.get("sport")),
+      duration_min: num(formData.get("duration_min")),
+      rpe: num(formData.get("rpe")),
+      status: str(formData.get("status")) ?? "prevue",
+      notes: str(formData.get("notes")),
+    })
+    .eq("id", id);
+  if (error) throw new Error(error.message);
+  revalidatePath(`/seances/${id}`);
+  revalidatePath("/seances");
+}
+
+export async function deleteSession(formData: FormData) {
+  const { supabase, user } = await requireUser();
+  const id = String(formData.get("id"));
+  const { data: s } = await supabase.from("workout_sessions").select("user_id").eq("id", id).single();
+  const { error } = await supabase.from("workout_sessions").delete().eq("id", id);
+  if (error) throw new Error(error.message);
+  revalidatePath("/seances");
+  redirect(s && s.user_id !== user.id ? `/athletes/${s.user_id}` : "/seances");
+}
+
+export async function duplicateSession(formData: FormData) {
+  const { supabase, user } = await requireUser();
+  const id = String(formData.get("id"));
+  const date = str(formData.get("date")) ?? today();
+  const { data: s } = await supabase.from("workout_sessions").select("*").eq("id", id).single();
+  if (!s) throw new Error("Séance introuvable");
+  const { data: created, error } = await supabase
+    .from("workout_sessions")
+    .insert({ user_id: s.user_id, created_by: user.id, title: s.title, date, sport: s.sport, duration_min: s.duration_min, status: "prevue" })
+    .select("id")
+    .single();
+  if (error) throw new Error(error.message);
+  const { data: exs } = await supabase.from("session_exercises").select("*").eq("session_id", id).order("position");
+  if (exs?.length) {
+    await supabase.from("session_exercises").insert(
+      exs.map((e: Record<string, unknown>) => ({
+        session_id: created.id,
+        exercise_id: e.exercise_id,
+        custom_name: e.custom_name,
+        position: e.position,
+        sets: e.sets,
+        reps: e.reps,
+        load: e.load,
+        rest_sec: e.rest_sec,
+        notes: e.notes,
+      }))
+    );
+  }
+  revalidatePath("/seances");
+  redirect(`/seances/${created.id}`);
+}
+
+export async function addSessionExercise(formData: FormData) {
+  const { supabase } = await requireUser();
+  const sessionId = String(formData.get("session_id"));
+  const exerciseId = str(formData.get("exercise_id"));
+  const customName = str(formData.get("custom_name"));
+  if (!exerciseId && !customName) throw new Error("Choisis un exercice du catalogue ou saisis un nom.");
+
+  const { count } = await supabase.from("session_exercises").select("id", { count: "exact", head: true }).eq("session_id", sessionId);
+  const { error } = await supabase.from("session_exercises").insert({
+    session_id: sessionId,
+    exercise_id: exerciseId,
+    custom_name: exerciseId ? null : customName,
+    position: count ?? 0,
+    sets: num(formData.get("sets")),
+    reps: str(formData.get("reps")),
+    load: str(formData.get("load")),
+    rest_sec: num(formData.get("rest_sec")),
+    notes: str(formData.get("notes")),
+  });
+  if (error) throw new Error(error.message);
+  revalidatePath(`/seances/${sessionId}`);
+}
+
+export async function toggleExerciseDone(formData: FormData) {
+  const { supabase } = await requireUser();
+  const id = String(formData.get("id"));
+  const sessionId = String(formData.get("session_id"));
+  const done = formData.get("done") === "true";
+  await supabase.from("session_exercises").update({ done: !done }).eq("id", id);
+  revalidatePath(`/seances/${sessionId}`);
+}
+
+export async function removeSessionExercise(formData: FormData) {
+  const { supabase } = await requireUser();
+  const sessionId = String(formData.get("session_id"));
+  await supabase.from("session_exercises").delete().eq("id", String(formData.get("id")));
+  revalidatePath(`/seances/${sessionId}`);
+}
+
+// ---------- Retours (commentaires) ----------
+export async function addComment(formData: FormData) {
+  const { supabase, user } = await requireUser();
+  const sessionId = String(formData.get("session_id"));
+  const body = str(formData.get("body"));
+  if (!body) return;
+  const { error } = await supabase.from("session_comments").insert({ session_id: sessionId, author_id: user.id, body });
+  if (error) throw new Error(error.message);
+  revalidatePath(`/seances/${sessionId}`);
+}
+
+export async function deleteComment(formData: FormData) {
+  const { supabase } = await requireUser();
+  const sessionId = String(formData.get("session_id"));
+  await supabase.from("session_comments").delete().eq("id", String(formData.get("id")));
+  revalidatePath(`/seances/${sessionId}`);
+}
+
+// ---------- Envoyer une séance à des athlètes / un groupe (coach) ----------
+export async function sendSessionTo(formData: FormData) {
+  const { supabase, user } = await requireUser();
+  const id = String(formData.get("session_id"));
+  const date = str(formData.get("date")) ?? today();
+  const targets = new Set(formData.getAll("athlete_id").map(String).filter(Boolean));
+  const groupIds = formData.getAll("group_id").map(String).filter(Boolean);
+  if (groupIds.length) {
+    const { data: mem } = await supabase.from("group_members").select("athlete_id").in("group_id", groupIds);
+    (mem ?? []).forEach((m: { athlete_id: string }) => targets.add(m.athlete_id));
+  }
+  if (!targets.size) redirect(`/seances/${id}?envoye=0`);
+
+  const { data: s } = await supabase.from("workout_sessions").select("*").eq("id", id).single();
+  if (!s) throw new Error("Séance introuvable");
+  const { data: exs } = await supabase.from("session_exercises").select("*").eq("session_id", id).order("position");
+
+  let sent = 0;
+  for (const athleteId of Array.from(targets)) {
+    const { data: created, error } = await supabase
+      .from("workout_sessions")
+      .insert({ user_id: athleteId, created_by: user.id, title: s.title, date, sport: s.sport, duration_min: s.duration_min, status: "prevue", notes: null })
+      .select("id")
+      .single();
+    if (error || !created) continue;
+    if (exs?.length) {
+      await supabase.from("session_exercises").insert(
+        exs.map((e: Record<string, unknown>) => ({
+          session_id: created.id,
+          exercise_id: e.exercise_id,
+          custom_name: e.custom_name,
+          position: e.position,
+          sets: e.sets,
+          reps: e.reps,
+          load: e.load,
+          rest_sec: e.rest_sec,
+          notes: e.notes,
+        }))
+      );
+    }
+    sent++;
+  }
+  revalidatePath("/athletes");
+  redirect(`/seances/${id}?envoye=${sent}`);
+}

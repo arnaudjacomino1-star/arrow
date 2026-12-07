@@ -1,0 +1,130 @@
+import Link from "next/link";
+import { AutoSync } from "@/components/AutoSync";
+import { requireUser } from "@/lib/auth";
+import { sportLabel, statusInfo } from "@/lib/constants";
+import { computeTargets } from "@/lib/nutrition";
+import type { NutritionProfile, WorkoutSession } from "@/lib/types";
+import { addDays, formatDate, formatMinutes, today } from "@/lib/utils";
+
+function Stat({ label, value, sub, href }: { label: string; value: React.ReactNode; sub?: React.ReactNode; href: string }) {
+  return (
+    <Link href={href} className="card group transition hover:border-arrow-500/60">
+      <p className="label">{label}</p>
+      <p className="font-display text-4xl font-bold group-hover:text-white">{value}</p>
+      {sub && <p className="mt-1 text-sm text-zinc-400">{sub}</p>}
+    </Link>
+  );
+}
+
+export default async function DashboardPage() {
+  const { supabase, user, profile, isStaff } = await requireUser();
+  const t = today();
+  const dow = (new Date(`${t}T12:00:00Z`).getUTCDay() + 6) % 7;
+  const weekStart = addDays(t, -dow);
+  const weekEnd = addDays(weekStart, 6);
+
+  const [{ data: weekSessions }, { data: upcoming }, { data: weights }, { data: sleep }, { data: food }, { data: np }] = await Promise.all([
+    supabase.from("workout_sessions").select("*").eq("user_id", user.id).gte("date", weekStart).lte("date", weekEnd).order("date"),
+    supabase.from("workout_sessions").select("*").eq("user_id", user.id).gte("date", t).eq("status", "prevue").order("date").limit(4),
+    supabase.from("body_measurements").select("date, weight_kg").eq("user_id", user.id).not("weight_kg", "is", null).order("date", { ascending: false }).limit(30),
+    supabase.from("sleep_logs").select("date, duration_min, quality").eq("user_id", user.id).gte("date", addDays(t, -6)),
+    supabase.from("food_logs").select("kcal, protein").eq("user_id", user.id).eq("date", t),
+    supabase.from("nutrition_profiles").select("*").eq("user_id", user.id).maybeSingle(),
+  ]);
+
+  const ws = (weekSessions ?? []) as WorkoutSession[];
+  const done = ws.filter((s) => s.status === "faite");
+  const load = done.reduce((a, s) => a + (s.rpe && s.duration_min ? s.rpe * s.duration_min : 0), 0);
+  const up = (upcoming ?? []) as WorkoutSession[];
+  const lastW = weights?.[0]?.weight_kg != null ? Number(weights[0].weight_kg) : null;
+  const oldW = weights && weights.length > 1 ? Number(weights[weights.length - 1].weight_kg) : null;
+  const sleepRows = (sleep ?? []) as { duration_min: number | null }[];
+  const sleepDur = sleepRows.map((s) => s.duration_min).filter((v): v is number => v != null);
+  const avgSleep = sleepDur.length ? Math.round(sleepDur.reduce((a, b) => a + b, 0) / sleepDur.length) : null;
+  const kcal = (food ?? []).reduce((a: number, f: { kcal: number }) => a + Number(f.kcal), 0);
+  const targets = np ? computeTargets(profile, np as NutritionProfile, lastW) : null;
+  const firstName = profile.full_name?.split(" ")[0] ?? "";
+
+  return (
+    <div className="space-y-8">
+      <AutoSync />
+      <div>
+        <p className="font-display text-sm font-semibold uppercase tracking-[0.25em] text-arrow-400">
+          {formatDate(t, { weekday: "long", day: "numeric", month: "long" })}
+        </p>
+        <h1 className="h1">Salut {firstName} 👊</h1>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <Stat
+          href="/seances"
+          label="Séances cette semaine"
+          value={<>{done.length}<span className="text-xl text-zinc-500"> / {ws.filter((s) => s.status !== "annulee").length}</span></>}
+          sub={load ? `Charge : ${load} UA` : "Faites / prévues"}
+        />
+        <Stat
+          href="/nutrition"
+          label="Calories aujourd'hui"
+          value={<>{Math.round(kcal)}<span className="text-xl text-zinc-500">{targets ? ` / ${targets.kcal}` : " kcal"}</span></>}
+          sub={targets ? `Objectif protéines : ${targets.protein} g` : "Configure tes paramètres nutrition"}
+        />
+        <Stat
+          href="/corps"
+          label="Poids"
+          value={lastW ? <>{lastW.toFixed(1)}<span className="text-xl text-zinc-500"> kg</span></> : "—"}
+          sub={lastW && oldW ? `${lastW - oldW >= 0 ? "+" : ""}${(lastW - oldW).toFixed(1)} kg sur les 30 dernières mesures` : "Ajoute ta première pesée"}
+        />
+        <Stat
+          href="/sommeil"
+          label="Sommeil moyen (7 j)"
+          value={formatMinutes(avgSleep)}
+          sub={avgSleep != null && avgSleep < 420 ? "En dessous de 7 h : priorité récup !" : "Repère : 7 à 9 h"}
+        />
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <div className="card">
+          <div className="flex items-center justify-between">
+            <h2 className="card-title">Prochaines séances</h2>
+            <Link href="/seances" className="text-sm text-arrow-400 hover:underline">Calendrier →</Link>
+          </div>
+          {up.length === 0 ? (
+            <p className="mt-3 text-sm text-zinc-500">Aucune séance prévue. <Link href="/seances" className="text-arrow-400">Programme la prochaine</Link>.</p>
+          ) : (
+            <ul className="mt-3 space-y-2">
+              {up.map((s) => (
+                <li key={s.id}>
+                  <Link href={`/seances/${s.id}`} className="flex items-center justify-between rounded-lg border border-night-600 bg-night-950/50 px-3 py-2.5 hover:border-arrow-500">
+                    <span>
+                      <span className="block font-semibold">{s.title}</span>
+                      <span className="text-xs text-zinc-400">{sportLabel(s.sport)}</span>
+                    </span>
+                    <span className="text-sm capitalize" style={{ color: statusInfo(s.status).color }}>
+                      {s.date === t ? "Aujourd'hui" : formatDate(s.date, { weekday: "short", day: "numeric", month: "short" })}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        <div className="card">
+          <h2 className="card-title">Raccourcis</h2>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <Link href="/catalogue" className="btn-ghost justify-start py-3">📚 Catalogue</Link>
+            <Link href="/seances" className="btn-ghost justify-start py-3">🗓️ Nouvelle séance</Link>
+            <Link href="/nutrition" className="btn-ghost justify-start py-3">🥗 Ajouter un repas</Link>
+            <Link href="/corps" className="btn-ghost justify-start py-3">⚖️ Pesée</Link>
+            <Link href="/sommeil" className="btn-ghost justify-start py-3">😴 Ma nuit</Link>
+            <Link href="/profil" className="btn-ghost justify-start py-3">👤 Profil</Link>
+            {isStaff && <Link href="/athletes" className="btn-ghost col-span-2 justify-start py-3">🧑‍🤝‍🧑 Mes athlètes & groupes</Link>}
+          </div>
+          <p className="mt-4 text-xs text-zinc-500">
+            Bientôt : connexion aux applis santé (phase III).
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
