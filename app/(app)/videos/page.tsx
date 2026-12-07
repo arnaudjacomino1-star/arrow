@@ -15,7 +15,7 @@ export default async function VideosPage({ searchParams }: { searchParams: { u?:
   const videos = (data ?? []) as V[];
   // Liens temporaires (1 h) : le stockage est privé
   const { data: signed } = videos.length ? await supabase.storage.from("videos").createSignedUrls(videos.map((v) => v.path), 3600) : { data: [] };
-  const urlOf = (path: string) => (signed ?? []).find((s: { path: string | null; signedUrl: string }) => s.path === path)?.signedUrl ?? null;
+  const urlOf = (path: string) => (signed ?? []).find((s: { path: string | null; signedUrl: string | null }) => s.path === path)?.signedUrl ?? null;
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
