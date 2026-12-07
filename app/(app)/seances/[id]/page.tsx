@@ -6,6 +6,7 @@ import { requireUser } from "@/lib/auth";
 import { SESSION_STATUS, SPORTS, sportLabel, statusInfo } from "@/lib/constants";
 import type { Profile, SessionBlock, SessionComment, SessionExercise, SetLog, TrainingGroup, WorkoutSession } from "@/lib/types";
 import { referenceMax, type RefMax } from "@/lib/strength";
+import { bestE1rm } from "@/lib/progression";
 import { ExerciseBoard } from "./ExerciseBoard";
 import { saveAsTemplate } from "../../programmes/actions";
 import { addDays, formatDate, today } from "@/lib/utils";
@@ -38,6 +39,25 @@ export default async function SeancePage({ params, searchParams }: { params: { i
   // Blocs (AMRAP, EMOM…) + 1RM de référence de l'athlète pour chaque exercice
   const { data: bl } = await supabase.from("session_blocks").select("*").eq("session_id", s.id).order("position");
   const blocks = (bl ?? []) as SessionBlock[];
+  // Meilleur 1RM estimé AVANT cette séance (pour afficher 🏆 en cas de record)
+  const prevBest: Record<string, number | null> = {};
+  const allExIds = Array.from(new Set(items.map((i) => i.exercise_id).filter(Boolean))) as string[];
+  if (allExIds.length) {
+    const { data: ph } = await supabase
+      .from("session_exercises")
+      .select("exercise_id, set_logs, workout_sessions!inner(user_id)")
+      .in("exercise_id", allExIds)
+      .neq("session_id", s.id)
+      .eq("workout_sessions.user_id", s.user_id);
+    for (const it of items) {
+      const rows = ((ph ?? []) as { exercise_id: string; set_logs: SetLog[] | null }[]).filter((r) => r.exercise_id === it.exercise_id);
+      const vals = rows.map((r) => bestE1rm(r.set_logs)).filter((v): v is number => v != null);
+      prevBest[it.id] = vals.length ? Math.max(...vals) : null;
+    }
+  }
+  // VMA de l'athlète (allures de course)
+  const { data: vt } = await supabase.from("performance_tests").select("value").eq("user_id", s.user_id).eq("test_type", "vma").order("date", { ascending: false }).limit(1);
+  const vma = vt?.[0] ? Number(vt[0].value) : null;
   const needsRef = items.some((i) => i.intensity_type === "pct" || i.intensity_type === "rpe" || i.intensity_type === "rir");
   const refs: Record<string, RefMax | null> = {};
   if (needsRef) {
@@ -133,7 +153,7 @@ export default async function SeancePage({ params, searchParams }: { params: { i
 
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
         <section className="space-y-6">
-          <ExerciseBoard s={s} items={items} blocks={blocks} catalogue={all} refs={refs} />
+          <ExerciseBoard s={s} items={items} blocks={blocks} catalogue={all} refs={refs} prevBest={prevBest} viewerId={user.id} vma={vma} />
 
           <div className="card">
             <h2 className="card-title">Retours sur la séance</h2>

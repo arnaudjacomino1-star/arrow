@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { AddTestForm, RecordsBoard, type TestRow } from "@/components/Records";
 import { requireUser } from "@/lib/auth";
 import { OneRmCalculator } from "@/components/OneRmCalculator";
@@ -71,17 +72,20 @@ export default async function RecordsPage({ searchParams }: { searchParams: { er
 
       {est.size > 0 && (
         <div className="card">
-          <h2 className="card-title">Mes 1RM estimés (12 dernières semaines)</h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="card-title">Mes 1RM estimés (12 dernières semaines)</h2>
+            <Link href="/records/progression" className="text-sm text-arrow-400 hover:underline">📈 Progression par exercice →</Link>
+          </div>
           <p className="text-sm text-zinc-400">Calculés automatiquement à partir des séries que tu as cochées en séance (charge, reps et RPE).</p>
           <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {Array.from(est.entries())
               .sort((x, y) => y[1].value - x[1].value)
               .map(([name, v]) => (
-                <div key={name} className="rounded-lg border border-night-600 p-3">
+                <Link key={name} href={`/records/progression?ex=${encodeURIComponent(name)}`} className="rounded-lg border border-night-600 p-3 hover:border-arrow-500">
                   <p className="font-semibold">{name}</p>
                   <p className="font-display text-2xl font-bold text-arrow-400">{v.value} kg</p>
                   <p className="text-xs text-zinc-500">{v.set}{v.date ? ` · ${formatDate(v.date)}` : ""}</p>
-                </div>
+                </Link>
               ))}
           </div>
         </div>

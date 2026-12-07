@@ -8,7 +8,13 @@ import { requireUser } from "@/lib/auth";
 const ROLE_LABEL = { athlete: "Athlète", coach: "Coach", admin: "Admin" } as const;
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const { profile } = await requireUser();
+  const { profile, supabase, user } = await requireUser();
+  const [{ count: notifCount }, { count: msgCount }] = await Promise.all([
+    supabase.from("notifications").select("id", { count: "exact", head: true }).eq("user_id", user.id).is("read_at", null),
+    supabase.from("messages").select("id", { count: "exact", head: true }).eq("recipient_id", user.id).is("read_at", null),
+  ]);
+  const badge = (n: number | null) =>
+    n ? <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-arrow-600 px-1 text-[10px] font-bold">{n > 9 ? "9+" : n}</span> : null;
   return (
     <div className="min-h-screen">
       <header className="sticky top-0 z-30 border-b border-night-600/60 bg-night-950/85 pt-[env(safe-area-inset-top)] backdrop-blur">
@@ -17,6 +23,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <Link href="/tableau-de-bord">
               <Logo size={30} />
             </Link>
+            <div className="flex items-center gap-1">
+            <Link href="/messages" aria-label="Messages" className="relative rounded-full p-2 text-lg hover:bg-night-800">💬{badge(msgCount)}</Link>
+            <Link href="/notifications" aria-label="Notifications" className="relative rounded-full p-2 text-lg hover:bg-night-800">🔔{badge(notifCount)}</Link>
             <Link href="/profil" className="flex items-center gap-3 rounded-full py-1 pl-3 pr-1 hover:bg-night-800">
               <span className="hidden text-right text-sm sm:block">
                 <span className="block font-semibold leading-tight">{profile.full_name}</span>
@@ -24,6 +33,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
               </span>
               <Avatar url={profile.avatar_url} name={profile.full_name} size={36} />
             </Link>
+            </div>
           </div>
           <TopNav isAdmin={profile.role === "admin"} isStaff={profile.role !== "athlete"} />
         </div>

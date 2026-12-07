@@ -30,6 +30,7 @@ export function SetTracker({
   initial,
   targetKg,
   plannedLabel,
+  prevBest,
 }: {
   id: string;
   sessionId: string;
@@ -41,6 +42,7 @@ export function SetTracker({
   initial: SetLog[];
   targetKg?: number | null;
   plannedLabel?: string | null;
+  prevBest?: number | null;
 }) {
   const count = Math.max(sets ?? 1, initial.length, 1);
   const [logs, setLogs] = useState<SetLog[]>(() =>
@@ -166,6 +168,9 @@ export function SetTracker({
           </button>
         ) : null}
         {best ? <span className="text-zinc-400">1RM estimé : <span className="font-semibold text-arrow-400">{Math.round(best * 2) / 2} kg</span></span> : null}
+        {best && prevBest && best > prevBest + 0.25 ? (
+          <span className="rounded-full bg-amber-400/20 px-2 py-0.5 font-semibold text-amber-300">🏆 Record ! (+{Math.round((best - prevBest) * 2) / 2} kg)</span>
+        ) : null}
         <span className="ml-auto text-zinc-500">{pending ? "Enregistrement…" : saved ? "" : "Non enregistré"}</span>
       </div>
     </div>

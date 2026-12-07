@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { AcwrCard } from "@/components/AcwrCard";
 import { Avatar } from "@/components/Avatar";
+import { InjuryPanel, type Injury } from "@/components/InjuryPanel";
+import { WELLNESS_ITEMS, wellnessColor, wellnessScore, type Wellness } from "@/lib/load";
 import { CoachNotes } from "@/components/CoachNotes";
 import { HEALTH_FIELDS, levelLabel, qaapAlerts } from "@/lib/health";
 import { AddTestForm, RecordsBoard, type TestRow } from "@/components/Records";
@@ -79,6 +82,11 @@ export default async function AthletePage({ params }: { params: { id: string } }
   const { data: hrow } = await supabase.from("athlete_health").select("*").eq("user_id", athlete.id).maybeSingle();
   const med = (hrow ?? null) as AthleteHealth | null;
   const alerts = qaapAlerts(med?.qaap);
+  const [{ data: wl }, { data: inj }] = await Promise.all([
+    supabase.from("wellness_logs").select("*").eq("user_id", athlete.id).gte("date", addDays(t, -6)).order("date", { ascending: false }),
+    supabase.from("injuries").select("*").eq("user_id", athlete.id).order("date_start", { ascending: false }),
+  ]);
+  const wellness = (wl ?? []) as Wellness[];
 
   return (
     <div className="space-y-6">
@@ -100,6 +108,12 @@ export default async function AthletePage({ params }: { params: { id: string } }
             </div>
           )}
         </div>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Link href={`/messages/${athlete.id}`} className="btn-ghost">💬 Message</Link>
+          <Link href={`/videos?u=${athlete.id}`} className="btn-ghost">🎥 Vidéos</Link>
+          <Link href={`/sports/tennis?u=${athlete.id}`} className="btn-ghost">🎾 Tennis</Link>
+          <Link href={`/sports/hyrox?u=${athlete.id}`} className="btn-ghost">🏃 Hyrox</Link>
         </div>
         <form action={removeAthlete}>
           <input type="hidden" name="athlete_id" value={athlete.id} />
@@ -130,8 +144,37 @@ export default async function AthletePage({ params }: { params: { id: string } }
 
       <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
         <div className="space-y-6">
+          <div className="grid gap-6 md:grid-cols-2">
+            <AcwrCard sessions={sessions} today={t} />
+            <div className="card">
+              <h2 className="card-title mb-2">Forme du matin (7 j)</h2>
+              {wellness.length === 0 ? (
+                <p className="text-sm text-zinc-500">Pas encore de questionnaire rempli cette semaine.</p>
+              ) : (
+                <ul className="space-y-1.5 text-sm">
+                  {wellness.map((w) => {
+                    const sc = wellnessScore(w);
+                    return (
+                      <li key={w.date} className="rounded-lg border border-night-700 px-2.5 py-1.5">
+                        <div className="flex justify-between">
+                          <span className="text-zinc-400">{formatDate(w.date, { weekday: "short", day: "numeric" })}</span>
+                          <span className="font-semibold" style={{ color: wellnessColor(sc).color }}>{sc} %</span>
+                        </div>
+                        <p className="text-xs text-zinc-500">{WELLNESS_ITEMS.map((i) => `${i.label.split(" ")[0]} ${w[i.key] ?? "—"}`).join(" · ")}</p>
+                        {w.pain && <p className="text-xs text-amber-300">Douleur : {w.pain}</p>}
+                        {w.note && <p className="text-xs text-zinc-300">💬 {w.note}</p>}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+          </div>
           <div className="card">
-            <h2 className="card-title">Charge d&apos;entraînement (8 semaines)</h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="card-title">Charge d&apos;entraînement (8 semaines)</h2>
+              <Link href={`/records/progression?u=${athlete.id}`} className="text-sm text-arrow-400 hover:underline">📈 Progression par exercice</Link>
+            </div>
             <div className="mt-4 flex h-40 items-end gap-2">
               {weeks.map((wk) => (
                 <div key={wk.start} className="flex flex-1 flex-col items-center gap-1">
@@ -192,6 +235,7 @@ export default async function AthletePage({ params }: { params: { id: string } }
         </div>
 
         <aside className="space-y-6">
+          <InjuryPanel injuries={(inj ?? []) as Injury[]} userId={athlete.id} back={`/athletes/${athlete.id}`} />
           <div className={`card space-y-3 ${alerts.length || med?.pain_now ? "border-amber-500/60" : ""}`}>
             <h2 className="card-title">Fiche santé</h2>
             {!med ? (

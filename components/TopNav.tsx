@@ -9,6 +9,8 @@ const TABS = [
   { href: "/seances", label: "Séances" },
   { href: "/programmes", label: "Programmes" },
   { href: "/records", label: "Records" },
+  { href: "/forme", label: "Forme" },
+  { href: "/sports", label: "Sports" },
   { href: "/nutrition", label: "Nutrition" },
   { href: "/corps", label: "Corps" },
   { href: "/sommeil", label: "Sommeil" },

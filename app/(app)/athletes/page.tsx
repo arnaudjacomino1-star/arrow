@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Avatar } from "@/components/Avatar";
 import { requireStaff } from "@/lib/auth";
 import { qaapAlerts } from "@/lib/health";
+import { acwr, wellnessColor, wellnessScore, type Wellness } from "@/lib/load";
 import { SPORTS, levelInfo, sportLabel } from "@/lib/constants";
 import type { Profile, RosterMember, TrainingGroup, WorkoutSession } from "@/lib/types";
 import { addDays, formatDate, formatMinutes, today } from "@/lib/utils";
@@ -38,6 +39,14 @@ export default async function AthletesPage({ searchParams }: { searchParams: { o
 
   const athletes = (profs ?? []) as Profile[];
   const sessions = (sess ?? []) as WorkoutSession[];
+  const [{ data: wl }, { data: injs }] = ids.length
+    ? await Promise.all([
+        supabase.from("wellness_logs").select("*").in("user_id", ids).eq("date", t),
+        supabase.from("injuries").select("user_id").in("user_id", ids).neq("status", "guerie"),
+      ])
+    : [{ data: [] }, { data: [] }];
+  const wellRows = (wl ?? []) as (Wellness & { user_id: string })[];
+  const injured = new Set(((injs ?? []) as { user_id: string }[]).map((i) => i.user_id));
   const weightRows = (weights ?? []) as { user_id: string; date: string; weight_kg: number }[];
   const sleepRows = (sleep ?? []) as { user_id: string; duration_min: number | null }[];
   const myGroups = (groups ?? []) as (TrainingGroup & { group_members: { count: number }[]; group_roster: { count: number }[] })[];
@@ -47,7 +56,11 @@ export default async function AthletesPage({ searchParams }: { searchParams: { o
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="h1">Mes athlètes</h1>
-          <p className="mt-1 text-sm text-zinc-400">{athletes.length} athlète{athletes.length > 1 ? "s" : ""} suivi{athletes.length > 1 ? "s" : ""}</p>
+          <p className="mt-1 text-sm text-zinc-400">
+            {athletes.length} athlète{athletes.length > 1 ? "s" : ""} suivi{athletes.length > 1 ? "s" : ""} ·{" "}
+            <Link href="/club" className="text-arrow-400 hover:underline">🏟️ Mon club</Link> ·{" "}
+            <Link href="/programmes" className="text-arrow-400 hover:underline">📚 Programmes</Link>
+          </p>
         </div>
         <div className="card flex items-center gap-4 py-3">
           <div>
@@ -98,6 +111,23 @@ export default async function AthletesPage({ searchParams }: { searchParams: { o
                     <p className="text-xs text-zinc-400">{sportLabel(a.main_sport) || "Sport non renseigné"}</p>
                   </div>
                 </div>
+                {(() => {
+                  const w = wellRows.find((r) => r.user_id === a.id);
+                  const sc = wellnessScore(w);
+                  const ch = acwr(sessions.filter((x) => x.user_id === a.id), t);
+                  return (
+                    <div className="mt-3 flex flex-wrap gap-1.5 text-xs">
+                      <span className="rounded-full px-2 py-0.5 font-semibold" style={{ background: `${wellnessColor(sc).color}26`, color: wellnessColor(sc).color }}>
+                        Forme {sc != null ? `${sc} %` : "?"}
+                      </span>
+                      <span className="rounded-full px-2 py-0.5 font-semibold" style={{ background: `${ch.zone.color}26`, color: ch.zone.color }}>
+                        ACWR {ch.ratio ?? "—"}
+                      </span>
+                      {injured.has(a.id) && <span className="rounded-full bg-arrow-500/15 px-2 py-0.5 font-semibold text-arrow-400">🩹 Blessure</span>}
+                      {w?.pain && <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-amber-300">Douleur : {w.pain}</span>}
+                    </div>
+                  );
+                })()}
                 <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
                   <div>
                     <dt className="text-xs text-zinc-500">Cette semaine</dt>

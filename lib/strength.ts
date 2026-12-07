@@ -57,6 +57,7 @@ export const INTENSITY_TYPES = [
   { slug: "pct", label: "% 1RM", hint: "Pourcentage du max" },
   { slug: "rpe", label: "RPE", hint: "Effort ressenti (6 à 10)" },
   { slug: "rir", label: "RIR", hint: "Reps en réserve (0 à 4)" },
+  { slug: "vma", label: "% VMA", hint: "Allure de course (ex : 100 = VMA)" },
 ] as const;
 export type IntensityType = (typeof INTENSITY_TYPES)[number]["slug"];
 
@@ -87,6 +88,7 @@ export function intensityText(type: string | null | undefined, value: number | n
   if (type === "pct") return `${n} %`;
   if (type === "rpe") return `RPE ${n}`;
   if (type === "rir") return `RIR ${n}`;
+  if (type === "vma") return `${n} % VMA`;
   return null;
 }
 
@@ -229,4 +231,36 @@ export function referenceMax(
     }
   }
   return best;
+}
+
+// ---------- Course : allures à partir de la VMA ----------
+/** Vitesse (km/h) → allure "4:10 /km". */
+export function paceText(kmh: number) {
+  const s = 3600 / kmh;
+  return `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")} /km`;
+}
+
+/** Allure pour un % de VMA, + temps ou distance par répétition si "400 m" ou "30 s". */
+export function vmaTarget(pct: number | null | undefined, vma: number | null | undefined, reps?: string | null) {
+  if (!pct || !vma) return null;
+  const kmh = (vma * pct) / 100;
+  let extra: string | null = null;
+  const r = (reps ?? "").toLowerCase().replace(",", ".");
+  const m = r.match(/(\d+(?:\.\d+)?)\s*(km|m)\b/);
+  const t = r.match(/(\d+)\s*(s|sec|min)\b/);
+  if (m) {
+    const meters = m[2] === "km" ? Number(m[1]) * 1000 : Number(m[1]);
+    const sec = meters / (kmh / 3.6);
+    extra = `${Math.floor(sec / 60) ? `${Math.floor(sec / 60)}'` : ""}${String(Math.round(sec % 60)).padStart(2, "0")}" par ${m[1]} ${m[2]}`;
+  } else if (t) {
+    const sec = Number(t[1]) * (t[2] === "min" ? 60 : 1);
+    extra = `≈ ${Math.round((kmh / 3.6) * sec)} m en ${t[1]} ${t[2]}`;
+  }
+  return { kmh: Math.round(kmh * 10) / 10, pace: paceText(kmh), extra };
+}
+
+/** Repère un "% VMA" écrit dans un texte (description de bloc) : "30/30 à 100 % VMA". */
+export function vmaFromText(text: string | null | undefined): number | null {
+  const m = (text ?? "").match(/(\d{2,3})\s*%\s*(?:de\s*(?:la\s*)?)?VMA/i);
+  return m ? Number(m[1]) : null;
 }

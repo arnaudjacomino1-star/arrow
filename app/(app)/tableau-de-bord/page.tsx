@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { AutoSync } from "@/components/AutoSync";
+import { WellnessForm } from "@/components/WellnessForm";
+import { acwr, wellnessColor, wellnessScore, type Wellness } from "@/lib/load";
 import { requireUser } from "@/lib/auth";
 import { sportLabel, statusInfo } from "@/lib/constants";
 import { computeTargets } from "@/lib/nutrition";
@@ -44,6 +46,13 @@ export default async function DashboardPage() {
   const kcal = (food ?? []).reduce((a: number, f: { kcal: number }) => a + Number(f.kcal), 0);
   const targets = np ? computeTargets(profile, np as NutritionProfile, lastW) : null;
   const firstName = profile.full_name?.split(" ")[0] ?? "";
+  const [{ data: wl }, { data: s60 }] = await Promise.all([
+    supabase.from("wellness_logs").select("*").eq("user_id", user.id).eq("date", t).maybeSingle(),
+    supabase.from("workout_sessions").select("date, status, rpe, duration_min").eq("user_id", user.id).gte("date", addDays(t, -35)),
+  ]);
+  const well = (wl ?? null) as Wellness | null;
+  const wScore = wellnessScore(well);
+  const charge = acwr((s60 ?? []) as { date: string; status: string; rpe: number | null; duration_min: number | null }[], t);
 
   return (
     <div className="space-y-8">
@@ -54,6 +63,29 @@ export default async function DashboardPage() {
         </p>
         <h1 className="h1">Salut {firstName} 👊</h1>
       </div>
+
+      {!well ? (
+        <div className="card border-violet-500/50">
+          <h2 className="card-title mb-1">☀️ Comment tu te sens ce matin ?</h2>
+          <p className="mb-3 text-sm text-zinc-400">10 secondes pour que ton coach adapte la séance du jour.</p>
+          <WellnessForm back="/tableau-de-bord" compact />
+        </div>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Stat
+            href="/forme"
+            label="Forme du jour"
+            value={<span style={{ color: wellnessColor(wScore).color }}>{wScore} %</span>}
+            sub={wellnessColor(wScore).label + (well.pain ? ` · douleur : ${well.pain}` : "")}
+          />
+          <Stat
+            href="/forme"
+            label="Charge (ACWR)"
+            value={<span style={{ color: charge.zone.color }}>{charge.ratio ?? "—"}</span>}
+            sub={charge.zone.label}
+          />
+        </div>
+      )}
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Stat

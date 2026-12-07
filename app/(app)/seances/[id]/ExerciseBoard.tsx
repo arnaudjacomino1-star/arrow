@@ -2,9 +2,10 @@ import Link from "next/link";
 import { LiveForm } from "@/components/LiveForm";
 import { PrescriptionFields } from "@/components/PrescriptionFields";
 import { SetTracker } from "@/components/SetTracker";
+import { VideoUpload } from "@/components/VideoUpload";
 import { WodTimer } from "@/components/WodTimer";
 import { sportLabel } from "@/lib/constants";
-import { BLOCK_FORMATS, blockFormat, blockSummary, intensityText, qualityInfo, targetKg, type RefMax } from "@/lib/strength";
+import { BLOCK_FORMATS, blockFormat, blockSummary, intensityText, qualityInfo, targetKg, vmaFromText, vmaTarget, type RefMax } from "@/lib/strength";
 import { warmup } from "@/lib/programs";
 import type { SessionBlock, SessionExercise, WorkoutSession } from "@/lib/types";
 import { formatDate } from "@/lib/utils";
@@ -50,12 +51,18 @@ export function ExerciseBoard({
   blocks,
   catalogue,
   refs,
+  prevBest = {},
+  viewerId,
+  vma,
 }: {
   s: WorkoutSession;
   items: SessionExercise[];
   blocks: SessionBlock[];
   catalogue: Cat[];
   refs: Record<string, RefMax | null>;
+  prevBest?: Record<string, number | null>;
+  viewerId?: string;
+  vma?: number | null;
 }) {
   const matching = s.sport ? catalogue.filter((e) => e.sports.includes(s.sport!)) : [];
   const others = s.sport ? catalogue.filter((e) => !e.sports.includes(s.sport!)) : catalogue;
@@ -116,6 +123,14 @@ export function ExerciseBoard({
                   : "Pas encore de 1RM pour cet exercice : ajoute un test dans Records, ou note tes séries (charge + reps) pour qu'il soit estimé."}
               </p>
             )}
+            {it.intensity_type === "vma" && (() => {
+              const v = vmaTarget(it.intensity_value, vma, it.reps);
+              return (
+                <p className="text-xs text-sky-300">
+                  {v ? `🏃 Allure ${v.pace} (${String(v.kmh).replace(".", ",")} km/h)${v.extra ? ` · ${v.extra}` : ""}` : "Ajoute un test VMA dans Records pour afficher l'allure."}
+                </p>
+              );
+            })()}
             {it.notes && <p className="text-xs text-zinc-500">{it.notes}</p>}
             {(() => {
               const heavy = ["force", "puissance", "hypertrophie", "echec"].includes(it.quality ?? "") || it.intensity_type === "pct" || it.intensity_type === "rpe";
@@ -151,6 +166,7 @@ export function ExerciseBoard({
           label={name}
           initial={Array.isArray(it.set_logs) ? it.set_logs : []}
           targetKg={kg}
+          prevBest={prevBest[it.id] ?? null}
           plannedLabel={[it.reps ? `${it.reps} reps` : null, kg ? `${kg} kg` : presc ?? it.load].filter(Boolean).join(" @ ")}
         />
       </li>
@@ -189,6 +205,11 @@ export function ExerciseBoard({
               <WodTimer block={b} />
             </div>
             {b.description && <p className="mt-2 whitespace-pre-wrap rounded-lg bg-night-950/60 p-2.5 font-medium">{b.description}</p>}
+            {(() => {
+              const pc = vmaFromText(b.description);
+              const v = pc ? vmaTarget(pc, vma, b.work_sec ? `${b.work_sec} s` : null) : null;
+              return v ? <p className="mt-1 text-sm text-sky-300">🏃 {pc} % VMA = {v.pace}{v.extra ? ` · ${v.extra}` : ""}</p> : null;
+            })()}
             {list.length > 0 && <ol className="mt-3 space-y-2">{list.map((it, i) => renderItem(it, i))}</ol>}
             {f.score !== "—" && (
               <LiveForm action={saveBlockScoreForm} reset={false} className="mt-3 flex items-center gap-2">

@@ -88,6 +88,10 @@ export default async function ProfilPage({ searchParams }: { searchParams: { ok?
             </p>
           </div>
         )}
+        <div className="grid grid-cols-2 gap-2">
+          <Link href="/videos" className="btn-ghost text-center">🎥 Mes vidéos</Link>
+          <Link href="/messages" className="btn-ghost text-center">💬 Messages</Link>
+        </div>
         <Link href="/profil/questionnaire" className="btn-primary block w-full text-center">
           {profile.onboarded_at ? "Modifier mon profil complet et ma fiche santé" : "Remplir mon questionnaire (3 min)"}
         </Link>
@@ -188,6 +192,7 @@ export default async function ProfilPage({ searchParams }: { searchParams: { ok?
         <summary className="cursor-pointer font-display font-semibold uppercase tracking-wide text-zinc-300">🔒 Mon compte et mes données</summary>
         <div className="mt-4 space-y-4 text-sm">
           <div className="flex flex-wrap gap-2">
+            {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
             <a href="/api/export" className="btn-ghost">⬇️ Télécharger toutes mes données</a>
             <Link href="/nouveau-mot-de-passe" className="btn-ghost">Changer mon mot de passe</Link>
           </div>
