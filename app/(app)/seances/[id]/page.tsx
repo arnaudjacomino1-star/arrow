@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ConfirmButton } from "@/components/ConfirmButton";
+import { LiveForm } from "@/components/LiveForm";
 import { SetTracker } from "@/components/SetTracker";
 import { requireUser } from "@/lib/auth";
 import { SESSION_STATUS, SPORTS, sportLabel, statusInfo } from "@/lib/constants";
@@ -16,6 +17,7 @@ import {
   removeSessionExercise,
   toggleExerciseDone,
   updateSession,
+  updateSessionExercise,
 } from "../actions";
 
 export default async function SeancePage({ params, searchParams }: { params: { id: string }; searchParams: { envoye?: string } }) {
@@ -152,7 +154,23 @@ export default async function SeancePage({ params, searchParams }: { params: { i
                       <button className="text-zinc-500 hover:text-arrow-400" aria-label="Retirer">✕</button>
                     </form>
                     </div>
+                    <details className="mt-2">
+                      <summary className="cursor-pointer select-none text-xs font-semibold uppercase tracking-wider text-zinc-500 hover:text-white">✎ Modifier le prévu</summary>
+                      <LiveForm action={updateSessionExercise} reset={false} className="mt-2 space-y-2 rounded-lg border border-night-600 p-3">
+                        <input type="hidden" name="id" value={it.id} />
+                        <input type="hidden" name="session_id" value={s.id} />
+                        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                          <label className="text-xs text-zinc-400">Séries<input className="input mt-1" name="sets" inputMode="numeric" defaultValue={it.sets ?? ""} /></label>
+                          <label className="text-xs text-zinc-400">Reps<input className="input mt-1" name="reps" defaultValue={it.reps ?? ""} /></label>
+                          <label className="text-xs text-zinc-400">Charge prévue<input className="input mt-1" name="load" defaultValue={it.load ?? ""} /></label>
+                          <label className="text-xs text-zinc-400">Récup (s)<input className="input mt-1" name="rest_sec" inputMode="numeric" defaultValue={it.rest_sec ?? ""} /></label>
+                        </div>
+                        <input className="input" name="notes" placeholder="Notes" defaultValue={it.notes ?? ""} />
+                        <button className="btn-primary">Enregistrer</button>
+                      </LiveForm>
+                    </details>
                     <SetTracker
+                      key={`${it.id}-${it.sets ?? 1}`}
                       id={it.id}
                       sessionId={s.id}
                       sets={it.sets}
@@ -167,7 +185,7 @@ export default async function SeancePage({ params, searchParams }: { params: { i
               </ol>
             )}
 
-            <form action={addSessionExercise} className="mt-5 space-y-3 border-t border-night-700 pt-5">
+            <LiveForm action={addSessionExercise} className="mt-5 space-y-3 border-t border-night-700 pt-5">
               <input type="hidden" name="session_id" value={s.id} />
               <h3 className="font-display text-sm font-semibold uppercase tracking-wider text-zinc-300">Ajouter un exercice</h3>
               <div className="grid gap-2 sm:grid-cols-2">
@@ -192,7 +210,7 @@ export default async function SeancePage({ params, searchParams }: { params: { i
               </div>
               <input className="input" name="notes" placeholder="Notes (tempo, consignes…)" />
               <button className="btn-primary">Ajouter</button>
-            </form>
+            </LiveForm>
           </div>
 
           <div className="card">
@@ -219,11 +237,11 @@ export default async function SeancePage({ params, searchParams }: { params: { i
                 ))}
               </ul>
             )}
-            <form action={addComment} className="mt-4 flex gap-2">
+            <LiveForm action={addComment} className="mt-4 flex gap-2">
               <input type="hidden" name="session_id" value={s.id} />
               <textarea className="input min-h-[44px] flex-1" name="body" placeholder="Écrire un retour…" required />
               <button className="btn-primary self-end">Envoyer</button>
-            </form>
+            </LiveForm>
           </div>
         </section>
 

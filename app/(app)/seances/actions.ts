@@ -110,6 +110,24 @@ export async function addSessionExercise(formData: FormData) {
   revalidatePath(`/seances/${sessionId}`);
 }
 
+export async function updateSessionExercise(formData: FormData) {
+  const { supabase } = await requireUser();
+  const id = String(formData.get("id"));
+  const sessionId = String(formData.get("session_id"));
+  const { error } = await supabase
+    .from("session_exercises")
+    .update({
+      sets: num(formData.get("sets")),
+      reps: str(formData.get("reps")),
+      load: str(formData.get("load")),
+      rest_sec: num(formData.get("rest_sec")),
+      notes: str(formData.get("notes")),
+    })
+    .eq("id", id);
+  if (error) throw new Error(error.message);
+  revalidatePath(`/seances/${sessionId}`);
+}
+
 export async function toggleExerciseDone(formData: FormData) {
   const { supabase } = await requireUser();
   const id = String(formData.get("id"));
