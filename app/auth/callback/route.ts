@@ -9,5 +9,8 @@ export async function GET(request: Request) {
     const supabase = createClient();
     await supabase.auth.exchangeCodeForSession(code);
   }
-  return NextResponse.redirect(`${origin}/tableau-de-bord`);
+  // ?next=/nouveau-mot-de-passe (lien « mot de passe oublié ») — chemins internes uniquement
+  const next = searchParams.get("next");
+  const safe = next && next.startsWith("/") && !next.startsWith("//") ? next : "/tableau-de-bord";
+  return NextResponse.redirect(`${origin}${safe}`);
 }

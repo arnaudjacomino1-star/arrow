@@ -10,6 +10,9 @@ export default function ConnexionPage({ searchParams }: { searchParams: { erreur
           Compte créé ! Clique sur le lien reçu par email pour l&apos;activer, puis connecte-toi.
         </p>
       )}
+      {searchParams.info === "compte-supprime" && (
+        <p className="mb-4 rounded-lg border border-violet-500/40 bg-violet-500/10 p-3 text-sm text-violet-200">Ton compte et tes données ont été supprimés.</p>
+      )}
       {searchParams.erreur && (
         <p className="mb-4 rounded-lg border border-arrow-600/40 bg-arrow-600/10 p-3 text-sm text-arrow-400">{searchParams.erreur}</p>
       )}
@@ -21,6 +24,9 @@ export default function ConnexionPage({ searchParams }: { searchParams: { erreur
         <div>
           <label className="label" htmlFor="password">Mot de passe</label>
           <input className="input" id="password" name="password" type="password" required autoComplete="current-password" />
+        </div>
+        <div className="-mt-2 text-right">
+          <Link href="/mot-de-passe-oublie" className="text-xs text-zinc-400 hover:text-arrow-400">Mot de passe oublié ?</Link>
         </div>
         <button className="btn-primary w-full py-2.5">Se connecter</button>
       </form>

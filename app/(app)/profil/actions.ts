@@ -84,3 +84,16 @@ export async function saveQuestionnaire(formData: FormData) {
   revalidatePath("/", "layout");
   redirect("/profil?ok=" + encodeURIComponent("Profil complet enregistré 💪"));
 }
+
+// ---------- Suppression du compte (RGPD) ----------
+export async function deleteAccount(formData: FormData) {
+  const { supabase, user } = await requireUser();
+  if (String(formData.get("confirm") ?? "").trim().toUpperCase() !== "SUPPRIMER") {
+    redirect("/profil?erreur=" + encodeURIComponent("Tape SUPPRIMER en majuscules pour confirmer."));
+  }
+  await clearOldAvatars(supabase, user.id);
+  const { error } = await supabase.rpc("delete_my_account");
+  if (error) redirect("/profil?erreur=" + encodeURIComponent(error.message));
+  await supabase.auth.signOut();
+  redirect("/connexion?info=compte-supprime");
+}

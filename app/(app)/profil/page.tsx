@@ -6,7 +6,7 @@ import { Avatar } from "@/components/Avatar";
 import { AvatarUpload } from "@/components/AvatarUpload";
 import { levelLabel, profileCompletion, qaapAlerts } from "@/lib/health";
 import { ageFrom } from "@/lib/nutrition";
-import { removeAvatar, uploadAvatar } from "./actions";
+import { deleteAccount, removeAvatar, uploadAvatar } from "./actions";
 import { joinCoach, leaveCoach } from "../athletes/actions";
 import { ConfirmButton } from "@/components/ConfirmButton";
 import { formatDate } from "@/lib/utils";
@@ -182,6 +182,27 @@ export default async function ProfilPage({ searchParams }: { searchParams: { ok?
           </div>
         </div>
         <p className="mt-3 text-xs text-zinc-500">L&apos;appli doit être en ligne (adresse en https) pour s&apos;installer sur un téléphone.</p>
+      </details>
+
+      <details className="card">
+        <summary className="cursor-pointer font-display font-semibold uppercase tracking-wide text-zinc-300">🔒 Mon compte et mes données</summary>
+        <div className="mt-4 space-y-4 text-sm">
+          <div className="flex flex-wrap gap-2">
+            <a href="/api/export" className="btn-ghost">⬇️ Télécharger toutes mes données</a>
+            <Link href="/nouveau-mot-de-passe" className="btn-ghost">Changer mon mot de passe</Link>
+          </div>
+          <p className="text-xs text-zinc-500">
+            Tes données (séances, santé, nutrition, sommeil…) ne sont visibles que par toi, tes coachs et l&apos;admin. L&apos;export est un fichier JSON lisible par n&apos;importe quel tableur ou outil.
+          </p>
+          <form action={deleteAccount} className="space-y-2 rounded-lg border border-arrow-600/40 bg-arrow-600/5 p-3">
+            <p className="font-semibold text-arrow-400">Supprimer mon compte</p>
+            <p className="text-xs text-zinc-400">Tout est effacé définitivement : profil, séances, records, santé, photos. Impossible à annuler.</p>
+            <div className="flex gap-2">
+              <input className="input" name="confirm" placeholder="Tape SUPPRIMER" autoComplete="off" />
+              <ConfirmButton message="Supprimer définitivement ton compte et toutes tes données ?">Supprimer</ConfirmButton>
+            </div>
+          </form>
+        </div>
       </details>
 
       <form action={signOut}>

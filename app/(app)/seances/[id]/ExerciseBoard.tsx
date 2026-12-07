@@ -5,6 +5,7 @@ import { SetTracker } from "@/components/SetTracker";
 import { WodTimer } from "@/components/WodTimer";
 import { sportLabel } from "@/lib/constants";
 import { BLOCK_FORMATS, blockFormat, blockSummary, intensityText, qualityInfo, targetKg, type RefMax } from "@/lib/strength";
+import { warmup } from "@/lib/programs";
 import type { SessionBlock, SessionExercise, WorkoutSession } from "@/lib/types";
 import { formatDate } from "@/lib/utils";
 import {
@@ -116,6 +117,13 @@ export function ExerciseBoard({
               </p>
             )}
             {it.notes && <p className="text-xs text-zinc-500">{it.notes}</p>}
+            {(() => {
+              const heavy = ["force", "puissance", "hypertrophie", "echec"].includes(it.quality ?? "") || it.intensity_type === "pct" || it.intensity_type === "rpe";
+              const w = heavy ? warmup(kg) : [];
+              return w.length ? (
+                <p className="mt-0.5 text-xs text-amber-300/90">🔥 Échauffement : {w.map((x) => `${x.kg} kg × ${x.reps}`).join(" · ")}</p>
+              ) : null;
+            })()}
           </div>
           <form action={removeSessionExercise}>
             <input type="hidden" name="id" value={it.id} />

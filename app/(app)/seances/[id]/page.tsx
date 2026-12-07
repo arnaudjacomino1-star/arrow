@@ -7,6 +7,7 @@ import { SESSION_STATUS, SPORTS, sportLabel, statusInfo } from "@/lib/constants"
 import type { Profile, SessionBlock, SessionComment, SessionExercise, SetLog, TrainingGroup, WorkoutSession } from "@/lib/types";
 import { referenceMax, type RefMax } from "@/lib/strength";
 import { ExerciseBoard } from "./ExerciseBoard";
+import { saveAsTemplate } from "../../programmes/actions";
 import { addDays, formatDate, today } from "@/lib/utils";
 import {
   addComment,
@@ -17,7 +18,7 @@ import {
   updateSession,
 } from "../actions";
 
-export default async function SeancePage({ params, searchParams }: { params: { id: string }; searchParams: { envoye?: string } }) {
+export default async function SeancePage({ params, searchParams }: { params: { id: string }; searchParams: { envoye?: string; modele?: string } }) {
   const { supabase, user, isStaff } = await requireUser();
   const { data } = await supabase.from("workout_sessions").select("*").eq("id", params.id).maybeSingle();
   if (!data) notFound();
@@ -89,6 +90,11 @@ export default async function SeancePage({ params, searchParams }: { params: { i
         <Link href={`/seances?d=${s.date}`} className="text-sm text-zinc-400 hover:text-white">← Calendrier</Link>
       ) : (
         <Link href={`/athletes/${s.user_id}`} className="text-sm text-zinc-400 hover:text-white">← {nameOf(s.user_id)}</Link>
+      )}
+      {searchParams.modele && (
+        <p className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 p-3 text-sm text-emerald-300">
+          ✓ Modèle enregistré. Retrouve-le dans <Link href="/programmes" className="underline">Programmes</Link>.
+        </p>
       )}
       {searchParams.envoye && (
         <p className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 p-3 text-sm text-emerald-300">
@@ -208,6 +214,14 @@ export default async function SeancePage({ params, searchParams }: { params: { i
               </p>
             ) : null}
             <button className="btn-primary w-full">Enregistrer</button>
+          </form>
+
+          <form action={saveAsTemplate} className="card space-y-2">
+            <input type="hidden" name="session_id" value={s.id} />
+            <h2 className="card-title">Réutiliser cette séance</h2>
+            <input className="input" name="title" defaultValue={s.title} placeholder="Nom du modèle" />
+            <button className="btn-ghost w-full">💾 Enregistrer comme modèle</button>
+            <p className="text-xs text-zinc-500">Pour la reprogrammer en 1 clic ou construire un cycle dans Programmes.</p>
           </form>
 
           {isStaff && (myAthletes.length > 0 || myGroups.length > 0) && (
