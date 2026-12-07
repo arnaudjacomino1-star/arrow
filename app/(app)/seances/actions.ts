@@ -5,6 +5,77 @@ import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import type { SetLog } from "@/lib/types";
 import { num, str, today } from "@/lib/utils";
+import { createClient } from "@/lib/supabase/server";
+
+/** "12" (minutes) ou "12:30" → secondes. */
+function minToSec(v: FormDataEntryValue | null): number | null {
+  const t = String(v ?? "").trim().replace(",", ".");
+  if (!t) return null;
+  if (t.includes(":")) {
+    const [m, sec] = t.split(":").map(Number);
+    return Number.isFinite(m) && Number.isFinite(sec) ? Math.round(m * 60 + sec) : null;
+  }
+  const n = Number(t);
+  return Number.isFinite(n) ? Math.round(n * 60) : null;
+}
+
+function prescription(formData: FormData) {
+  const type = str(formData.get("intensity_type"));
+  return {
+    quality: str(formData.get("quality")),
+    intensity_type: type,
+    intensity_value: type ? num(formData.get("intensity_value")) : null,
+    tempo: str(formData.get("tempo")),
+    block_id: str(formData.get("block_id")),
+  };
+}
+
+/** Copie blocs + exercices d'une séance vers une autre (dupliquer / envoyer). */
+async function copySessionContent(supabase: ReturnType<typeof createClient>, fromId: string, toId: string) {
+  const { data: blocks } = await supabase.from("session_blocks").select("*").eq("session_id", fromId).order("position");
+  const map = new Map<string, string>();
+  for (const b of (blocks ?? []) as Record<string, unknown>[]) {
+    const { data: nb } = await supabase
+      .from("session_blocks")
+      .insert({
+        session_id: toId,
+        position: b.position,
+        name: b.name,
+        format: b.format,
+        duration_sec: b.duration_sec,
+        interval_sec: b.interval_sec,
+        work_sec: b.work_sec,
+        rest_sec: b.rest_sec,
+        rounds: b.rounds,
+        cap_sec: b.cap_sec,
+        description: b.description,
+      })
+      .select("id")
+      .single();
+    if (nb) map.set(String(b.id), nb.id);
+  }
+  const { data: exs } = await supabase.from("session_exercises").select("*").eq("session_id", fromId).order("position");
+  if (exs?.length) {
+    await supabase.from("session_exercises").insert(
+      exs.map((e: Record<string, unknown>) => ({
+        session_id: toId,
+        exercise_id: e.exercise_id,
+        custom_name: e.custom_name,
+        position: e.position,
+        sets: e.sets,
+        reps: e.reps,
+        load: e.load,
+        rest_sec: e.rest_sec,
+        notes: e.notes,
+        quality: e.quality,
+        intensity_type: e.intensity_type,
+        intensity_value: e.intensity_value,
+        tempo: e.tempo,
+        block_id: e.block_id ? map.get(String(e.block_id)) ?? null : null,
+      }))
+    );
+  }
+}
 
 export async function createSession(formData: FormData) {
   const { supabase, user } = await requireUser();
@@ -67,22 +138,7 @@ export async function duplicateSession(formData: FormData) {
     .select("id")
     .single();
   if (error) throw new Error(error.message);
-  const { data: exs } = await supabase.from("session_exercises").select("*").eq("session_id", id).order("position");
-  if (exs?.length) {
-    await supabase.from("session_exercises").insert(
-      exs.map((e: Record<string, unknown>) => ({
-        session_id: created.id,
-        exercise_id: e.exercise_id,
-        custom_name: e.custom_name,
-        position: e.position,
-        sets: e.sets,
-        reps: e.reps,
-        load: e.load,
-        rest_sec: e.rest_sec,
-        notes: e.notes,
-      }))
-    );
-  }
+  await copySessionContent(supabase, id, created.id);
   revalidatePath("/seances");
   redirect(`/seances/${created.id}`);
 }
@@ -105,6 +161,7 @@ export async function addSessionExercise(formData: FormData) {
     load: str(formData.get("load")),
     rest_sec: num(formData.get("rest_sec")),
     notes: str(formData.get("notes")),
+    ...prescription(formData),
   });
   if (error) throw new Error(error.message);
   revalidatePath(`/seances/${sessionId}`);
@@ -122,6 +179,7 @@ export async function updateSessionExercise(formData: FormData) {
       load: str(formData.get("load")),
       rest_sec: num(formData.get("rest_sec")),
       notes: str(formData.get("notes")),
+      ...prescription(formData),
     })
     .eq("id", id);
   if (error) throw new Error(error.message);
@@ -143,6 +201,7 @@ export async function saveSetLogs(id: string, sessionId: string, logs: SetLog[])
   const clean = (Array.isArray(logs) ? logs : []).slice(0, 50).map((l) => ({
     reps: String(l?.reps ?? "").slice(0, 20),
     load: String(l?.load ?? "").slice(0, 20),
+    rpe: String(l?.rpe ?? "").slice(0, 4),
     done: Boolean(l?.done),
   }));
   const done = clean.length > 0 && clean.every((l) => l.done);
@@ -156,6 +215,59 @@ export async function removeSessionExercise(formData: FormData) {
   const sessionId = String(formData.get("session_id"));
   await supabase.from("session_exercises").delete().eq("id", String(formData.get("id")));
   revalidatePath(`/seances/${sessionId}`);
+}
+
+// ---------- Blocs (AMRAP, EMOM, Tabata, For Time…) ----------
+function blockFields(formData: FormData) {
+  return {
+    name: str(formData.get("name")),
+    format: str(formData.get("format")) ?? "series",
+    duration_sec: minToSec(formData.get("duration_min")),
+    interval_sec: num(formData.get("interval_sec")),
+    work_sec: num(formData.get("work_sec")),
+    rest_sec: num(formData.get("rest_sec")),
+    rounds: num(formData.get("rounds")),
+    cap_sec: minToSec(formData.get("cap_min")),
+    description: str(formData.get("description")),
+  };
+}
+
+export async function addBlock(formData: FormData) {
+  const { supabase } = await requireUser();
+  const sessionId = String(formData.get("session_id"));
+  const { count } = await supabase.from("session_blocks").select("id", { count: "exact", head: true }).eq("session_id", sessionId);
+  const fields = blockFields(formData);
+  const { error } = await supabase
+    .from("session_blocks")
+    .insert({ session_id: sessionId, position: count ?? 0, ...fields, name: fields.name ?? String.fromCharCode(65 + (count ?? 0)) });
+  if (error) throw new Error(error.message);
+  revalidatePath(`/seances/${sessionId}`);
+}
+
+export async function updateBlock(formData: FormData) {
+  const { supabase } = await requireUser();
+  const sessionId = String(formData.get("session_id"));
+  const { error } = await supabase.from("session_blocks").update(blockFields(formData)).eq("id", String(formData.get("id")));
+  if (error) throw new Error(error.message);
+  revalidatePath(`/seances/${sessionId}`);
+}
+
+export async function deleteBlock(formData: FormData) {
+  const { supabase } = await requireUser();
+  const sessionId = String(formData.get("session_id"));
+  await supabase.from("session_blocks").delete().eq("id", String(formData.get("id")));
+  revalidatePath(`/seances/${sessionId}`);
+}
+
+export async function saveBlockScore(blockId: string, sessionId: string, score: string) {
+  const { supabase } = await requireUser();
+  const { error } = await supabase.from("session_blocks").update({ score: score.trim().slice(0, 80) || null }).eq("id", blockId);
+  if (error) throw new Error(error.message);
+  revalidatePath(`/seances/${sessionId}`);
+}
+
+export async function saveBlockScoreForm(formData: FormData) {
+  await saveBlockScore(String(formData.get("id")), String(formData.get("session_id")), String(formData.get("score") ?? ""));
 }
 
 // ---------- Retours (commentaires) ----------
@@ -191,8 +303,6 @@ export async function sendSessionTo(formData: FormData) {
 
   const { data: s } = await supabase.from("workout_sessions").select("*").eq("id", id).single();
   if (!s) throw new Error("Séance introuvable");
-  const { data: exs } = await supabase.from("session_exercises").select("*").eq("session_id", id).order("position");
-
   let sent = 0;
   for (const athleteId of Array.from(targets)) {
     const { data: created, error } = await supabase
@@ -201,21 +311,7 @@ export async function sendSessionTo(formData: FormData) {
       .select("id")
       .single();
     if (error || !created) continue;
-    if (exs?.length) {
-      await supabase.from("session_exercises").insert(
-        exs.map((e: Record<string, unknown>) => ({
-          session_id: created.id,
-          exercise_id: e.exercise_id,
-          custom_name: e.custom_name,
-          position: e.position,
-          sets: e.sets,
-          reps: e.reps,
-          load: e.load,
-          rest_sec: e.rest_sec,
-          notes: e.notes,
-        }))
-      );
-    }
+    await copySessionContent(supabase, id, created.id);
     sent++;
   }
   revalidatePath("/athletes");

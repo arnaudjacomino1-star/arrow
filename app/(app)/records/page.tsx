@@ -1,6 +1,10 @@
 import { AddTestForm, RecordsBoard, type TestRow } from "@/components/Records";
 import { requireUser } from "@/lib/auth";
-import { estimate1RM } from "@/lib/tests";
+import { OneRmCalculator } from "@/components/OneRmCalculator";
+import { estimate1RMFromSet, TEST_EXERCISE_NAMES } from "@/lib/strength";
+import { testType } from "@/lib/tests";
+import type { SetLog } from "@/lib/types";
+import { addDays, formatDate, today } from "@/lib/utils";
 
 const PACES = [
   { pct: 60, use: "Footing facile" },
@@ -17,14 +21,41 @@ function pace(kmh: number) {
   return `${Math.floor(secPerKm / 60)}:${String(Math.round(secPerKm % 60)).padStart(2, "0")} /km`;
 }
 
-export default async function RecordsPage({ searchParams }: { searchParams: { charge?: string; reps?: string; erreur?: string } }) {
+export default async function RecordsPage({ searchParams }: { searchParams: { erreur?: string } }) {
   const { supabase, user } = await requireUser();
   const { data } = await supabase.from("performance_tests").select("*").eq("user_id", user.id).order("date");
   const rows = (data ?? []) as TestRow[];
 
-  const load = Number(String(searchParams.charge ?? "").replace(",", "."));
-  const reps = Number(searchParams.reps);
-  const oneRM = estimate1RM(load, reps);
+
+  // 1RM : tests enregistrés + estimations à partir des séries notées (12 semaines)
+  const { data: hist } = await supabase
+    .from("session_exercises")
+    .select("custom_name, set_logs, exercises(name), workout_sessions!inner(user_id, date)")
+    .eq("workout_sessions.user_id", user.id)
+    .gte("workout_sessions.date", addDays(today(), -84));
+  type H = { custom_name: string | null; set_logs: SetLog[] | null; exercises: { name: string } | null; workout_sessions: { date: string } | null };
+  const est = new Map<string, { value: number; date: string; set: string }>();
+  for (const h of (hist ?? []) as unknown as H[]) {
+    const name = h.exercises?.name ?? h.custom_name;
+    if (!name) continue;
+    for (const st of h.set_logs ?? []) {
+      if (!st.done) continue;
+      const e = estimate1RMFromSet(Number(st.load), Number(st.reps), st.rpe ? Number(st.rpe) : null);
+      if (!e) continue;
+      const cur = est.get(name);
+      if (!cur || e > cur.value)
+        est.set(name, { value: Math.round(e * 2) / 2, date: h.workout_sessions?.date ?? "", set: `${st.load} kg × ${st.reps}${st.rpe ? ` @ RPE ${st.rpe}` : ""}` });
+    }
+  }
+  const tested = new Map<string, number>();
+  for (const r of rows) {
+    if (testType(r.test_type).kind !== "kg" || !TEST_EXERCISE_NAMES[r.test_type]) continue;
+    tested.set(testType(r.test_type).label.replace(" 1RM", ""), Number(r.value)); // trié par date : le dernier gagne
+  }
+  const known = [
+    ...Array.from(tested.entries()).map(([label, value]) => ({ label: `${label} (test)`, value })),
+    ...Array.from(est.entries()).map(([label, v]) => ({ label: `${label} (estimé)`, value: v.value })),
+  ];
   const vmaRows = rows.filter((r) => r.test_type === "vma");
   const vma = vmaRows.length ? Number(vmaRows[vmaRows.length - 1].value) : null;
 
@@ -36,34 +67,31 @@ export default async function RecordsPage({ searchParams }: { searchParams: { ch
       </div>
       {searchParams.erreur && <p className="rounded-lg border border-arrow-600/40 bg-arrow-600/10 p-3 text-sm text-arrow-400">{searchParams.erreur}</p>}
 
+      <OneRmCalculator known={known} />
+
+      {est.size > 0 && (
+        <div className="card">
+          <h2 className="card-title">Mes 1RM estimés (12 dernières semaines)</h2>
+          <p className="text-sm text-zinc-400">Calculés automatiquement à partir des séries que tu as cochées en séance (charge, reps et RPE).</p>
+          <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {Array.from(est.entries())
+              .sort((x, y) => y[1].value - x[1].value)
+              .map(([name, v]) => (
+                <div key={name} className="rounded-lg border border-night-600 p-3">
+                  <p className="font-semibold">{name}</p>
+                  <p className="font-display text-2xl font-bold text-arrow-400">{v.value} kg</p>
+                  <p className="text-xs text-zinc-500">{v.set}{v.date ? ` · ${formatDate(v.date)}` : ""}</p>
+                </div>
+              ))}
+          </div>
+        </div>
+      )}
+
       <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
         <RecordsBoard rows={rows} back="/records" />
 
         <aside className="space-y-6">
           <AddTestForm back="/records" />
-
-          <form action="/records" className="card space-y-3">
-            <h2 className="card-title">Calculateur de 1RM</h2>
-            <div className="grid grid-cols-2 gap-2">
-              <input className="input" name="charge" inputMode="decimal" placeholder="Charge (kg)" defaultValue={searchParams.charge} />
-              <input className="input" name="reps" inputMode="numeric" placeholder="Reps (1-12)" defaultValue={searchParams.reps} />
-            </div>
-            <button className="btn-ghost w-full">Estimer</button>
-            {oneRM != null && (
-              <div className="rounded-lg bg-night-950/60 p-3">
-                <p className="text-sm text-zinc-400">1RM estimé</p>
-                <p className="font-display text-3xl font-bold text-arrow-400">{Math.round(oneRM)} kg</p>
-                <table className="table mt-2">
-                  <tbody>
-                    {[95, 90, 85, 80, 75, 70].map((p) => (
-                      <tr key={p}><td className="text-zinc-400">{p} %</td><td className="font-semibold">{Math.round((oneRM * p) / 100 / 2.5) * 2.5} kg</td></tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-            <p className="text-xs text-zinc-500">Moyenne des formules d&apos;Epley et de Brzycki. C&apos;est une estimation, plus fiable sous 10 reps.</p>
-          </form>
 
           {vma != null && (
             <div className="card">

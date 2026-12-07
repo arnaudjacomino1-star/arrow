@@ -2,22 +2,19 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ConfirmButton } from "@/components/ConfirmButton";
 import { LiveForm } from "@/components/LiveForm";
-import { SetTracker } from "@/components/SetTracker";
 import { requireUser } from "@/lib/auth";
 import { SESSION_STATUS, SPORTS, sportLabel, statusInfo } from "@/lib/constants";
-import type { Profile, SessionComment, SessionExercise, TrainingGroup, WorkoutSession } from "@/lib/types";
-import { formatDate, today } from "@/lib/utils";
+import type { Profile, SessionBlock, SessionComment, SessionExercise, SetLog, TrainingGroup, WorkoutSession } from "@/lib/types";
+import { referenceMax, type RefMax } from "@/lib/strength";
+import { ExerciseBoard } from "./ExerciseBoard";
+import { addDays, formatDate, today } from "@/lib/utils";
 import {
   addComment,
-  addSessionExercise,
   deleteComment,
   deleteSession,
   sendSessionTo,
   duplicateSession,
-  removeSessionExercise,
-  toggleExerciseDone,
   updateSession,
-  updateSessionExercise,
 } from "../actions";
 
 export default async function SeancePage({ params, searchParams }: { params: { id: string }; searchParams: { envoye?: string } }) {
@@ -36,9 +33,31 @@ export default async function SeancePage({ params, searchParams }: { params: { i
   // Exercices du catalogue proposés : ceux du sport de la séance en premier
   const { data: catalogue } = await supabase.from("exercises").select("id, name, sports").order("name");
   const all = (catalogue ?? []) as { id: string; name: string; sports: string[] }[];
-  const matching = s.sport ? all.filter((e) => e.sports.includes(s.sport!)) : [];
-  const others = s.sport ? all.filter((e) => !e.sports.includes(s.sport!)) : all;
-  const doneCount = items.filter((i) => i.done).length;
+
+  // Blocs (AMRAP, EMOM…) + 1RM de référence de l'athlète pour chaque exercice
+  const { data: bl } = await supabase.from("session_blocks").select("*").eq("session_id", s.id).order("position");
+  const blocks = (bl ?? []) as SessionBlock[];
+  const needsRef = items.some((i) => i.intensity_type === "pct" || i.intensity_type === "rpe" || i.intensity_type === "rir");
+  const refs: Record<string, RefMax | null> = {};
+  if (needsRef) {
+    const exIds = Array.from(new Set(items.map((i) => i.exercise_id).filter(Boolean))) as string[];
+    const [{ data: tests }, { data: hist }] = await Promise.all([
+      supabase.from("performance_tests").select("test_type, label, value, date").eq("user_id", s.user_id),
+      exIds.length
+        ? supabase
+            .from("session_exercises")
+            .select("exercise_id, set_logs, workout_sessions!inner(user_id, date)")
+            .in("exercise_id", exIds)
+            .eq("workout_sessions.user_id", s.user_id)
+            .gte("workout_sessions.date", addDays(today(), -84))
+        : Promise.resolve({ data: [] }),
+    ]);
+    type H = { exercise_id: string | null; set_logs: SetLog[] | null; workout_sessions: { date: string } | null };
+    const history = ((hist ?? []) as unknown as H[]).map((h) => ({ exercise_id: h.exercise_id, set_logs: h.set_logs, date: h.workout_sessions?.date ?? "" }));
+    for (const it of items) {
+      refs[it.id] = referenceMax(it.exercises?.name ?? it.custom_name, it.exercise_id, (tests ?? []) as { test_type: string; label: string | null; value: number; date: string }[], history);
+    }
+  }
   const isMine = s.user_id === user.id;
 
   // Retours + noms des personnes concernées
@@ -108,110 +127,7 @@ export default async function SeancePage({ params, searchParams }: { params: { i
 
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
         <section className="space-y-6">
-          <div className="card">
-            <div className="mb-4 flex items-center justify-between">
-              <h2 className="card-title">Exercices</h2>
-              {items.length > 0 && <span className="text-sm text-zinc-400">{doneCount}/{items.length} faits</span>}
-            </div>
-            {items.length === 0 ? (
-              <p className="text-sm text-zinc-500">Ajoute ton premier exercice ci-dessous.</p>
-            ) : (
-              <ol className="space-y-2">
-                {items.map((it, i) => (
-                  <li key={it.id} className={`rounded-lg border px-3 py-2.5 ${it.done ? "border-emerald-600/40 bg-emerald-600/10" : "border-night-600 bg-night-950/50"}`}>
-                    <div className="flex items-center gap-3">
-                    <form action={toggleExerciseDone}>
-                      <input type="hidden" name="id" value={it.id} />
-                      <input type="hidden" name="session_id" value={s.id} />
-                      <input type="hidden" name="done" value={String(it.done)} />
-                      <button
-                        aria-label={it.done ? "Marquer non fait" : "Marquer fait"}
-                        className={`flex h-7 w-7 items-center justify-center rounded-full border-2 text-sm font-bold ${it.done ? "border-emerald-500 bg-emerald-500 text-night-950" : "border-night-500 text-zinc-500 hover:border-emerald-500"}`}
-                      >
-                        {it.done ? "✓" : i + 1}
-                      </button>
-                    </form>
-                    <div className="min-w-0 flex-1">
-                      {it.exercises ? (
-                        <Link href={`/catalogue/${it.exercises.id}`} className="font-semibold hover:text-arrow-400">{it.exercises.name}</Link>
-                      ) : (
-                        <span className="font-semibold">{it.custom_name ?? "Exercice supprimé"}</span>
-                      )}
-                      <p className="text-sm text-zinc-400">
-                        {[
-                          it.sets && it.reps ? `${it.sets} × ${it.reps}` : it.sets ? `${it.sets} séries` : it.reps,
-                          it.load ? `prévu ${it.load}` : null,
-                          it.rest_sec ? `récup ${it.rest_sec} s` : null,
-                        ]
-                          .filter(Boolean)
-                          .join(" · ")}
-                      </p>
-                      {it.notes && <p className="text-xs text-zinc-500">{it.notes}</p>}
-                    </div>
-                    <form action={removeSessionExercise}>
-                      <input type="hidden" name="id" value={it.id} />
-                      <input type="hidden" name="session_id" value={s.id} />
-                      <button className="text-zinc-500 hover:text-arrow-400" aria-label="Retirer">✕</button>
-                    </form>
-                    </div>
-                    <details className="mt-2">
-                      <summary className="cursor-pointer select-none text-xs font-semibold uppercase tracking-wider text-zinc-500 hover:text-white">✎ Modifier le prévu</summary>
-                      <LiveForm action={updateSessionExercise} reset={false} className="mt-2 space-y-2 rounded-lg border border-night-600 p-3">
-                        <input type="hidden" name="id" value={it.id} />
-                        <input type="hidden" name="session_id" value={s.id} />
-                        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                          <label className="text-xs text-zinc-400">Séries<input className="input mt-1" name="sets" inputMode="numeric" defaultValue={it.sets ?? ""} /></label>
-                          <label className="text-xs text-zinc-400">Reps<input className="input mt-1" name="reps" defaultValue={it.reps ?? ""} /></label>
-                          <label className="text-xs text-zinc-400">Charge prévue<input className="input mt-1" name="load" defaultValue={it.load ?? ""} /></label>
-                          <label className="text-xs text-zinc-400">Récup (s)<input className="input mt-1" name="rest_sec" inputMode="numeric" defaultValue={it.rest_sec ?? ""} /></label>
-                        </div>
-                        <input className="input" name="notes" placeholder="Notes" defaultValue={it.notes ?? ""} />
-                        <button className="btn-primary">Enregistrer</button>
-                      </LiveForm>
-                    </details>
-                    <SetTracker
-                      key={`${it.id}-${it.sets ?? 1}`}
-                      id={it.id}
-                      sessionId={s.id}
-                      sets={it.sets}
-                      reps={it.reps}
-                      load={it.load}
-                      restSec={it.rest_sec}
-                      label={it.exercises?.name ?? it.custom_name ?? "Exercice"}
-                      initial={Array.isArray(it.set_logs) ? it.set_logs : []}
-                    />
-                  </li>
-                ))}
-              </ol>
-            )}
-
-            <LiveForm action={addSessionExercise} className="mt-5 space-y-3 border-t border-night-700 pt-5">
-              <input type="hidden" name="session_id" value={s.id} />
-              <h3 className="font-display text-sm font-semibold uppercase tracking-wider text-zinc-300">Ajouter un exercice</h3>
-              <div className="grid gap-2 sm:grid-cols-2">
-                <select className="input" name="exercise_id" defaultValue="">
-                  <option value="">— Choisir dans le catalogue —</option>
-                  {matching.length > 0 && (
-                    <optgroup label={sportLabel(s.sport)}>
-                      {matching.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
-                    </optgroup>
-                  )}
-                  <optgroup label={matching.length ? "Autres" : "Catalogue"}>
-                    {others.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
-                  </optgroup>
-                </select>
-                <input className="input" name="custom_name" placeholder="…ou exercice libre" />
-              </div>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                <input className="input" name="sets" inputMode="numeric" placeholder="Séries" />
-                <input className="input" name="reps" placeholder="Reps / distance" />
-                <input className="input" name="load" placeholder="Charge prévue (kg, %)" />
-                <input className="input" name="rest_sec" inputMode="numeric" placeholder="Récup (s)" />
-              </div>
-              <input className="input" name="notes" placeholder="Notes (tempo, consignes…)" />
-              <button className="btn-primary">Ajouter</button>
-            </LiveForm>
-          </div>
+          <ExerciseBoard s={s} items={items} blocks={blocks} catalogue={all} refs={refs} />
 
           <div className="card">
             <h2 className="card-title">Retours sur la séance</h2>

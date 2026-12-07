@@ -18,6 +18,7 @@ export function LiveForm({
   const ref = useRef<HTMLFormElement>(null);
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
+  const [round, setRound] = useState(0); // remonte les champs après envoi
   return (
     <form
       ref={ref}
@@ -26,7 +27,10 @@ export function LiveForm({
         setError(null);
         try {
           await action(fd);
-          if (reset) ref.current?.reset();
+          if (reset) {
+            ref.current?.reset();
+            setRound((r) => r + 1);
+          }
           const d = ref.current?.closest("details");
           if (d) d.open = false;
         } catch (e) {
@@ -35,7 +39,7 @@ export function LiveForm({
         router.refresh();
       }}
     >
-      {children}
+      <div key={round} className="contents">{children}</div>
       {error && <p className="mt-2 text-sm text-arrow-400">{error}</p>}
     </form>
   );

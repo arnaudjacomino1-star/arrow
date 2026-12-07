@@ -11,7 +11,7 @@ export function startRest(seconds: number, label?: string) {
 }
 
 let audioCtx: AudioContext | null = null;
-function unlockAudio() {
+export function unlockAudio() {
   try {
     if (!audioCtx) {
       const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
@@ -22,7 +22,7 @@ function unlockAudio() {
     /* pas de son, tant pis */
   }
 }
-function beep(times = 3) {
+export function beep(times = 3) {
   if (!audioCtx) return;
   for (let i = 0; i < times; i++) {
     const t = audioCtx.currentTime + i * 0.35;
@@ -41,6 +41,21 @@ function beep(times = 3) {
   } catch {
     /* */
   }
+}
+
+/** Un bip court (grave pour 3-2-1, aigu pour « GO »). */
+export function tick(high = false) {
+  if (!audioCtx) return;
+  const t = audioCtx.currentTime;
+  const o = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  o.frequency.value = high ? 1320 : 660;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.4, t + 0.02);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + (high ? 0.45 : 0.18));
+  o.connect(g).connect(audioCtx.destination);
+  o.start(t);
+  o.stop(t + 0.5);
 }
 
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;

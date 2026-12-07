@@ -87,13 +87,35 @@ export interface SessionExercise {
   notes: string | null;
   done: boolean;
   set_logs?: SetLog[] | null;
+  block_id?: string | null;
+  quality?: string | null;
+  intensity_type?: string | null;
+  intensity_value?: number | null;
+  tempo?: string | null;
   exercises?: { id: string; name: string } | null;
 }
 
 export interface SetLog {
   reps: string;
   load: string;
+  rpe?: string;
   done: boolean;
+}
+
+export interface SessionBlock {
+  id: string;
+  session_id: string;
+  position: number;
+  name: string | null;
+  format: string;
+  duration_sec: number | null;
+  interval_sec: number | null;
+  work_sec: number | null;
+  rest_sec: number | null;
+  rounds: number | null;
+  cap_sec: number | null;
+  description: string | null;
+  score: string | null;
 }
 
 export interface BodyMeasurement {
