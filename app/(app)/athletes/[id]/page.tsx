@@ -1,13 +1,15 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Avatar } from "@/components/Avatar";
 import { CoachNotes } from "@/components/CoachNotes";
+import { HEALTH_FIELDS, levelLabel, qaapAlerts } from "@/lib/health";
 import { AddTestForm, RecordsBoard, type TestRow } from "@/components/Records";
 import { ConfirmButton } from "@/components/ConfirmButton";
 import { LineChart } from "@/components/LineChart";
 import { requireStaff } from "@/lib/auth";
 import { SPORTS, sportLabel, statusInfo } from "@/lib/constants";
 import { ageFrom, computeTargets, GOAL_LABELS } from "@/lib/nutrition";
-import type { CoachNote, NutritionProfile, Profile, WorkoutSession } from "@/lib/types";
+import type { AthleteHealth, CoachNote, NutritionProfile, Profile, WorkoutSession } from "@/lib/types";
 import { addDays, formatDate, formatMinutes, today } from "@/lib/utils";
 import { programSession, removeAthlete } from "../actions";
 
@@ -74,16 +76,21 @@ export default async function AthletePage({ params }: { params: { id: string } }
   });
   const maxLoad = Math.max(1, ...weeks.map((x) => x.load));
   const age = ageFrom(athlete.birth_date);
+  const { data: hrow } = await supabase.from("athlete_health").select("*").eq("user_id", athlete.id).maybeSingle();
+  const med = (hrow ?? null) as AthleteHealth | null;
+  const alerts = qaapAlerts(med?.qaap);
 
   return (
     <div className="space-y-6">
       <Link href="/athletes" className="text-sm text-zinc-400 hover:text-white">← Mes athlètes</Link>
 
       <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="flex items-center gap-4">
+          <Avatar url={athlete.avatar_url} name={athlete.full_name} size={72} />
         <div>
           <h1 className="h1">{athlete.full_name}</h1>
           <p className="text-zinc-400">
-            {[sportLabel(athlete.main_sport), age != null ? `${age} ans` : null, athlete.height_cm ? `${athlete.height_cm} cm` : null, athlete.email]
+            {[sportLabel(athlete.main_sport), levelLabel(athlete.level), age != null ? `${age} ans` : null, athlete.height_cm ? `${athlete.height_cm} cm` : null, athlete.phone, athlete.email]
               .filter(Boolean)
               .join(" · ")}
           </p>
@@ -92,6 +99,7 @@ export default async function AthletePage({ params }: { params: { id: string } }
               {groupList.map((g) => <Link key={g.id} href={`/athletes/groupes/${g.id}`} className="chip hover:border-arrow-500">{g.name}</Link>)}
             </div>
           )}
+        </div>
         </div>
         <form action={removeAthlete}>
           <input type="hidden" name="athlete_id" value={athlete.id} />
@@ -184,6 +192,74 @@ export default async function AthletePage({ params }: { params: { id: string } }
         </div>
 
         <aside className="space-y-6">
+          <div className={`card space-y-3 ${alerts.length || med?.pain_now ? "border-amber-500/60" : ""}`}>
+            <h2 className="card-title">Fiche santé</h2>
+            {!med ? (
+              <p className="text-sm text-zinc-500">
+                {athlete.onboarded_at ? "Fiche santé non partagée par l'athlète." : "L'athlète n'a pas encore rempli son questionnaire."}
+              </p>
+            ) : (
+              <>
+                {alerts.length > 0 ? (
+                  <div className="rounded-lg border border-amber-500/50 bg-amber-500/10 p-2.5 text-sm text-amber-200">
+                    <p className="font-semibold">⚠️ Questionnaire d&apos;aptitude : {alerts.length} « oui »</p>
+                    <ul className="mt-1 list-disc space-y-0.5 pl-5 text-xs">
+                      {alerts.map((q) => <li key={q.key}>{q.text}</li>)}
+                    </ul>
+                    <p className="mt-1 text-xs">Avis médical conseillé avant un effort intense.</p>
+                  </div>
+                ) : (
+                  <p className="text-sm text-emerald-400">✓ Aucun signal d&apos;alerte au questionnaire.</p>
+                )}
+                <dl className="space-y-2 text-sm">
+                  {HEALTH_FIELDS.filter((f) => med[f.key]).map((f) => (
+                    <div key={f.key}>
+                      <dt className="text-xs uppercase tracking-wider text-zinc-500">{f.label}</dt>
+                      <dd className={`whitespace-pre-wrap ${f.key === "pain_now" || f.key === "contraindications" ? "text-amber-200" : "text-zinc-200"}`}>{med[f.key]}</dd>
+                    </div>
+                  ))}
+                  {med.other && (
+                    <div>
+                      <dt className="text-xs uppercase tracking-wider text-zinc-500">Autre</dt>
+                      <dd className="whitespace-pre-wrap text-zinc-200">{med.other}</dd>
+                    </div>
+                  )}
+                </dl>
+                <p className="text-xs text-zinc-500">
+                  {[
+                    med.doctor_name ? `Médecin : ${med.doctor_name}` : null,
+                    med.certificate_date ? `Certificat du ${formatDate(med.certificate_date, { day: "numeric", month: "short", year: "numeric" })}` : "Pas de date de certificat",
+                    `Mis à jour le ${formatDate(med.updated_at.slice(0, 10), { day: "numeric", month: "short", year: "numeric" })}`,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </p>
+              </>
+            )}
+            {(athlete.emergency_name || athlete.emergency_phone) && (
+              <p className="border-t border-night-700 pt-2 text-sm">
+                🚨 Urgence : <span className="font-semibold">{athlete.emergency_name}</span>{" "}
+                {athlete.emergency_phone && <a href={`tel:${athlete.emergency_phone}`} className="text-arrow-400">{athlete.emergency_phone}</a>}
+              </p>
+            )}
+          </div>
+
+          {(athlete.goals || athlete.experience_years || athlete.sessions_per_week || athlete.other_sports) && (
+            <div className="card space-y-2 text-sm">
+              <h2 className="card-title">Pratique & objectifs</h2>
+              <p className="text-zinc-400">
+                {[
+                  athlete.experience_years ? `${athlete.experience_years} an(s) de pratique` : null,
+                  athlete.sessions_per_week ? `${athlete.sessions_per_week} séances/sem` : null,
+                  athlete.other_sports ? `Aussi : ${athlete.other_sports}` : null,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+              {athlete.goals && <p className="whitespace-pre-wrap text-zinc-200">🎯 {athlete.goals}</p>}
+            </div>
+          )}
+
           <form action={programSession} className="card space-y-3">
             <input type="hidden" name="athlete_id" value={athlete.id} />
             <h2 className="card-title">Programmer une séance</h2>

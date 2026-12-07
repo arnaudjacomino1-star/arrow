@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { Avatar } from "@/components/Avatar";
 import { requireStaff } from "@/lib/auth";
+import { qaapAlerts } from "@/lib/health";
 import { SPORTS, levelInfo, sportLabel } from "@/lib/constants";
 import type { Profile, RosterMember, TrainingGroup, WorkoutSession } from "@/lib/types";
 import { addDays, formatDate, formatMinutes, today } from "@/lib/utils";
@@ -27,6 +29,12 @@ export default async function AthletesPage({ searchParams }: { searchParams: { o
   ]);
   const { data: rm } = await supabase.from("roster_members").select("*").eq("coach_id", user.id).order("full_name");
   const roster = (rm ?? []) as RosterMember[];
+  const { data: hl } = ids.length ? await supabase.from("athlete_health").select("user_id, qaap, injuries, pain_now").in("user_id", ids) : { data: [] };
+  const healthRows = (hl ?? []) as { user_id: string; qaap: Record<string, boolean>; injuries: string | null; pain_now: string | null }[];
+  const healthFlag = (id: string) => {
+    const h = healthRows.find((r) => r.user_id === id);
+    return !!h && (qaapAlerts(h.qaap).length > 0 || !!h.pain_now);
+  };
 
   const athletes = (profs ?? []) as Profile[];
   const sessions = (sess ?? []) as WorkoutSession[];
@@ -81,11 +89,12 @@ export default async function AthletesPage({ searchParams }: { searchParams: { o
             return (
               <Link key={a.id} href={`/athletes/${a.id}`} className="card group transition hover:-translate-y-0.5 hover:border-arrow-500/60">
                 <div className="flex items-center gap-3">
-                  <span className="flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-violet-600 to-arrow-600 font-display font-bold">
-                    {(a.full_name ?? "?").split(" ").map((p) => p[0]).join("").slice(0, 2).toUpperCase()}
-                  </span>
+                  <Avatar url={a.avatar_url} name={a.full_name} size={44} />
                   <div>
-                    <h2 className="font-display text-xl font-bold uppercase tracking-wide group-hover:text-arrow-400">{a.full_name}</h2>
+                    <h2 className="font-display text-xl font-bold uppercase tracking-wide group-hover:text-arrow-400">
+                      {a.full_name}
+                      {healthFlag(a.id) && <span title="Point santé à vérifier" className="ml-2 align-middle text-base">⚠️</span>}
+                    </h2>
                     <p className="text-xs text-zinc-400">{sportLabel(a.main_sport) || "Sport non renseigné"}</p>
                   </div>
                 </div>

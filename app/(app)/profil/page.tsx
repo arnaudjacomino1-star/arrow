@@ -1,31 +1,16 @@
-import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+import Link from "next/link";
 import { signOut } from "@/app/(auth)/actions";
 import { requireUser } from "@/lib/auth";
-import { ATTENDANCE_STATUS, SPORTS } from "@/lib/constants";
+import { ATTENDANCE_STATUS, sportLabel } from "@/lib/constants";
+import { Avatar } from "@/components/Avatar";
+import { AvatarUpload } from "@/components/AvatarUpload";
+import { levelLabel, profileCompletion, qaapAlerts } from "@/lib/health";
+import { ageFrom } from "@/lib/nutrition";
+import { removeAvatar, uploadAvatar } from "./actions";
 import { joinCoach, leaveCoach } from "../athletes/actions";
 import { ConfirmButton } from "@/components/ConfirmButton";
 import { formatDate } from "@/lib/utils";
-import type { Profile } from "@/lib/types";
-import { num, str } from "@/lib/utils";
-
-async function updateProfile(formData: FormData) {
-  "use server";
-  const { supabase, user } = await requireUser();
-  const { error } = await supabase
-    .from("profiles")
-    .update({
-      full_name: str(formData.get("full_name")),
-      sex: str(formData.get("sex")),
-      birth_date: str(formData.get("birth_date")),
-      height_cm: num(formData.get("height_cm")),
-      main_sport: str(formData.get("main_sport")),
-    })
-    .eq("id", user.id);
-  if (error) throw new Error(error.message);
-  revalidatePath("/", "layout");
-  redirect("/profil?ok=1");
-}
+import type { AthleteHealth, Profile } from "@/lib/types";
 
 const ROLE_LABEL = { athlete: "Athlète", coach: "Coach", admin: "Admin" } as const;
 
@@ -34,8 +19,13 @@ export default async function ProfilPage({ searchParams }: { searchParams: { ok?
 
   const { data: links } = await supabase.from("coach_athletes").select("coach_id").eq("athlete_id", user.id);
   const coachIds = (links ?? []).map((l: { coach_id: string }) => l.coach_id);
-  const { data: cp } = coachIds.length ? await supabase.from("profiles").select("id, full_name, email").in("id", coachIds) : { data: [] };
+  const { data: cp } = coachIds.length ? await supabase.from("profiles").select("id, full_name, email, avatar_url").in("id", coachIds) : { data: [] };
   const coaches = (cp ?? []) as Profile[];
+  const { data: hd } = await supabase.from("athlete_health").select("*").eq("user_id", user.id).maybeSingle();
+  const health = (hd ?? null) as AthleteHealth | null;
+  const completion = profileCompletion(profile as unknown as Record<string, unknown>, health as unknown as Record<string, unknown> | null);
+  const alerts = qaapAlerts(health?.qaap);
+  const age = ageFrom(profile.birth_date);
   const { data: att } = await supabase
     .from("attendance")
     .select("status, comment, group_sessions(title, date, training_groups(name))")
@@ -58,43 +48,50 @@ export default async function ProfilPage({ searchParams }: { searchParams: { ok?
       {searchParams.ok && <p className="text-sm text-emerald-400">{searchParams.ok === "1" ? "Profil enregistré." : searchParams.ok}</p>}
       {searchParams.erreur && <p className="rounded-lg border border-arrow-600/40 bg-arrow-600/10 p-3 text-sm text-arrow-400">{searchParams.erreur}</p>}
 
-      <form action={updateProfile} className="card space-y-4">
+      <div className="card space-y-5">
+        <AvatarUpload url={profile.avatar_url ?? null} name={profile.full_name} upload={uploadAvatar} remove={removeAvatar} />
         <div>
-          <label className="label" htmlFor="full_name">Prénom et nom</label>
-          <input className="input" id="full_name" name="full_name" defaultValue={profile.full_name ?? ""} />
-        </div>
-        <div>
-          <span className="label">Email</span>
-          <p className="text-sm text-zinc-300">{user.email}</p>
-        </div>
-        <div className="grid gap-4 sm:grid-cols-3">
-          <div>
-            <label className="label" htmlFor="sex">Sexe</label>
-            <select className="input" id="sex" name="sex" defaultValue={profile.sex ?? ""}>
-              <option value="">—</option>
-              <option value="homme">Homme</option>
-              <option value="femme">Femme</option>
-            </select>
-          </div>
-          <div>
-            <label className="label" htmlFor="birth_date">Date de naissance</label>
-            <input className="input" id="birth_date" name="birth_date" type="date" defaultValue={profile.birth_date ?? ""} />
-          </div>
-          <div>
-            <label className="label" htmlFor="height_cm">Taille (cm)</label>
-            <input className="input" id="height_cm" name="height_cm" inputMode="decimal" defaultValue={profile.height_cm ?? ""} />
-          </div>
+          <p className="text-xl font-semibold">{profile.full_name}</p>
+          <p className="text-sm text-zinc-400">
+            {[user.email, age != null ? `${age} ans` : null, profile.height_cm ? `${profile.height_cm} cm` : null, profile.city].filter(Boolean).join(" · ")}
+          </p>
+          <p className="text-sm text-zinc-400">
+            {[sportLabel(profile.main_sport), levelLabel(profile.level), profile.sessions_per_week ? `${profile.sessions_per_week} séances/sem` : null].filter(Boolean).join(" · ")}
+          </p>
         </div>
         <div>
-          <label className="label" htmlFor="main_sport">Sport principal</label>
-          <select className="input" id="main_sport" name="main_sport" defaultValue={profile.main_sport ?? ""}>
-            <option value="">—</option>
-            {SPORTS.map((s) => <option key={s.slug} value={s.slug}>{s.label}</option>)}
-          </select>
+          <div className="mb-1 flex justify-between text-xs">
+            <span className="text-zinc-400">Profil complété</span>
+            <span className={completion === 100 ? "font-semibold text-emerald-400" : "font-semibold text-arrow-400"}>{completion} %</span>
+          </div>
+          <div className="h-2 overflow-hidden rounded-full bg-night-700">
+            <div className={`h-full rounded-full ${completion === 100 ? "bg-emerald-500" : "bg-gradient-to-r from-violet-600 to-arrow-500"}`} style={{ width: `${completion}%` }} />
+          </div>
         </div>
-        <p className="text-xs text-zinc-500">Sexe, âge et taille servent au calcul de tes besoins nutritionnels.</p>
-        <button className="btn-primary">Enregistrer</button>
-      </form>
+        {profile.goals && (
+          <div>
+            <p className="label">Objectifs</p>
+            <p className="whitespace-pre-wrap text-sm text-zinc-300">{profile.goals}</p>
+          </div>
+        )}
+        {health && (
+          <div className="rounded-lg border border-night-600 p-3 text-sm">
+            <p className="label">Fiche santé</p>
+            {alerts.length > 0 ? (
+              <p className="text-amber-300">⚠️ {alerts.length} réponse{alerts.length > 1 ? "s" : ""} « oui » au questionnaire : un avis médical est conseillé avant un effort intense.</p>
+            ) : (
+              <p className="text-emerald-400">✓ Aucun signal d&apos;alerte au questionnaire.</p>
+            )}
+            <p className="mt-1 text-xs text-zinc-500">
+              {health.share_with_coach ? "Partagée avec tes coachs." : "Non partagée avec tes coachs."} Mise à jour le{" "}
+              {new Date(health.updated_at).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}.
+            </p>
+          </div>
+        )}
+        <Link href="/profil/questionnaire" className="btn-primary block w-full text-center">
+          {profile.onboarded_at ? "Modifier mon profil complet et ma fiche santé" : "Remplir mon questionnaire (3 min)"}
+        </Link>
+      </div>
 
       <div className="card space-y-4">
         <h2 className="card-title">Mes coachs</h2>
@@ -104,7 +101,7 @@ export default async function ProfilPage({ searchParams }: { searchParams: { ok?
           <ul className="divide-y divide-night-700">
             {coaches.map((c) => (
               <li key={c.id} className="flex items-center justify-between py-2 text-sm">
-                <span><span className="font-semibold">{c.full_name}</span> <span className="text-zinc-500">{c.email}</span></span>
+                <span className="flex items-center gap-2"><Avatar url={c.avatar_url} name={c.full_name} size={28} /><span><span className="font-semibold">{c.full_name}</span> <span className="text-zinc-500">{c.email}</span></span></span>
                 <form action={leaveCoach}>
                   <input type="hidden" name="coach_id" value={c.id} />
                   <ConfirmButton message={`Ne plus être suivi par ${c.full_name} ?`} className="text-xs text-zinc-500 hover:text-arrow-400">Quitter</ConfirmButton>

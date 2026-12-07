@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Avatar } from "@/components/Avatar";
 import { Logo } from "@/components/Logo";
 import { RestTimer } from "@/components/RestTimer";
 import { TopNav } from "@/components/TopNav";
@@ -8,13 +9,6 @@ const ROLE_LABEL = { athlete: "Athlète", coach: "Coach", admin: "Admin" } as co
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const { profile } = await requireUser();
-  const initials = (profile.full_name ?? "?")
-    .split(" ")
-    .map((p) => p[0])
-    .join("")
-    .slice(0, 2)
-    .toUpperCase();
-
   return (
     <div className="min-h-screen">
       <header className="sticky top-0 z-30 border-b border-night-600/60 bg-night-950/85 pt-[env(safe-area-inset-top)] backdrop-blur">
@@ -28,14 +22,20 @@ export default async function AppLayout({ children }: { children: React.ReactNod
                 <span className="block font-semibold leading-tight">{profile.full_name}</span>
                 <span className="block text-xs text-arrow-400">{ROLE_LABEL[profile.role]}</span>
               </span>
-              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-violet-600 to-arrow-600 font-display text-sm font-bold">
-                {initials}
-              </span>
+              <Avatar url={profile.avatar_url} name={profile.full_name} size={36} />
             </Link>
           </div>
           <TopNav isAdmin={profile.role === "admin"} isStaff={profile.role !== "athlete"} />
         </div>
       </header>
+      {!profile.onboarded_at && (
+        <div className="border-b border-arrow-600/40 bg-arrow-600/10">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm">
+            <span>👋 Complète ton profil (photo, objectifs, santé) pour que ton coach adapte tes séances.</span>
+            <Link href="/profil/questionnaire" className="btn-primary px-3 py-1.5 text-sm">Compléter (3 min)</Link>
+          </div>
+        </div>
+      )}
       <main className="mx-auto max-w-7xl px-4 pb-32 pt-8">{children}</main>
       <RestTimer />
     </div>

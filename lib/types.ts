@@ -10,6 +10,34 @@ export interface Profile {
   height_cm?: number | null;
   main_sport?: string | null;
   invite_code?: string | null;
+  avatar_url?: string | null;
+  phone?: string | null;
+  city?: string | null;
+  level?: string | null;
+  experience_years?: number | null;
+  sessions_per_week?: number | null;
+  goals?: string | null;
+  other_sports?: string | null;
+  emergency_name?: string | null;
+  emergency_phone?: string | null;
+  onboarded_at?: string | null;
+}
+
+export interface AthleteHealth {
+  user_id: string;
+  qaap: Record<string, boolean>;
+  conditions: string | null;
+  injuries: string | null;
+  surgeries: string | null;
+  medications: string | null;
+  allergies: string | null;
+  contraindications: string | null;
+  pain_now: string | null;
+  doctor_name: string | null;
+  certificate_date: string | null;
+  other: string | null;
+  share_with_coach: boolean;
+  updated_at: string;
 }
 
 export interface Exercise {
