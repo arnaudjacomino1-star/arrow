@@ -68,6 +68,14 @@ export default async function RecordsPage({ searchParams }: { searchParams: { er
       </div>
       {searchParams.erreur && <p className="rounded-lg border border-arrow-600/40 bg-arrow-600/10 p-3 text-sm text-arrow-400">{searchParams.erreur}</p>}
 
+      <Link href="/records/profil" className="card flex items-center justify-between gap-4 transition hover:border-arrow-500">
+        <div>
+          <h2 className="card-title">🕸️ Mon profil athlétique</h2>
+          <p className="text-sm text-zinc-400">Toile de compétences : force, endurance, vitesse, explosivité, mobilité.</p>
+        </div>
+        <span className="text-arrow-400">→</span>
+      </Link>
+
       <OneRmCalculator known={known} />
 
       {est.size > 0 && (

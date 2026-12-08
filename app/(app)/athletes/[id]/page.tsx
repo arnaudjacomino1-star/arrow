@@ -114,6 +114,7 @@ export default async function AthletePage({ params }: { params: { id: string } }
           <Link href={`/videos?u=${athlete.id}`} className="btn-ghost">🎥 Vidéos</Link>
           <Link href={`/sports/tennis?u=${athlete.id}`} className="btn-ghost">🎾 Tennis</Link>
           <Link href={`/sports/hyrox?u=${athlete.id}`} className="btn-ghost">🏃 Hyrox</Link>
+          <Link href={`/records/profil?u=${athlete.id}`} className="btn-ghost">🕸️ Profil athlétique</Link>
         </div>
         <form action={removeAthlete}>
           <input type="hidden" name="athlete_id" value={athlete.id} />

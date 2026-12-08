@@ -12,9 +12,9 @@ export async function addTest(formData: FormData) {
   const back = str(formData.get("back")) ?? "/records";
   const type = testType(String(formData.get("test_type")));
   const value = parseTestValue(type.kind, String(formData.get("value") ?? ""));
-  if (value == null) redirect(`${back}?erreur=${encodeURIComponent("Valeur invalide. Exemples : 120 (kg), 21:30 (temps), 17,5 (km/h).")}`);
+  if (value == null) redirect(`${back}${back.includes("?") ? "&" : "?"}erreur=${encodeURIComponent("Valeur invalide. Exemples : 120 (kg), 21:30 (temps), 17,5 (km/h).")}`);
   const label = str(formData.get("label"));
-  if (type.slug === "custom" && !label) redirect(`${back}?erreur=${encodeURIComponent("Donne un nom à ton test personnalisé.")}`);
+  if (type.slug === "custom" && !label) redirect(`${back}${back.includes("?") ? "&" : "?"}erreur=${encodeURIComponent("Donne un nom à ton test personnalisé.")}`);
 
   const { error } = await supabase.from("performance_tests").insert({
     user_id: userId,

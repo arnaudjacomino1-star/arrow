@@ -55,6 +55,11 @@ export const TEST_TYPES: TestType[] = [
   { slug: "sprint_10", label: "Sprint 10 m", category: "Explosivité & vitesse", kind: "num", unit: "s", higherIsBetter: false },
   { slug: "sprint_20", label: "Sprint 20 m", category: "Explosivité & vitesse", kind: "num", unit: "s", higherIsBetter: false },
   { slug: "t_test", label: "T-test agilité", category: "Explosivité & vitesse", kind: "num", unit: "s", higherIsBetter: false },
+  // Mobilité
+  { slug: "sit_reach", label: "Flexion avant assis (sit & reach)", category: "Mobilité & souplesse", kind: "num", unit: "cm", higherIsBetter: true },
+  { slug: "knee_wall", label: "Cheville genou-mur", category: "Mobilité & souplesse", kind: "num", unit: "cm", higherIsBetter: true },
+  { slug: "back_scratch", label: "Épaules mains dans le dos", category: "Mobilité & souplesse", kind: "num", unit: "cm", higherIsBetter: true },
+  { slug: "overhead_squat_score", label: "Overhead squat (note 0-3)", category: "Mobilité & souplesse", kind: "num", unit: "/3", higherIsBetter: true },
   // Personnalisé
   { slug: "custom", label: "Autre test (à nommer)", category: "Autre", kind: "num", unit: "", higherIsBetter: true },
 ];
