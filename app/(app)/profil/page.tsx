@@ -3,6 +3,7 @@ import { signOut } from "@/app/(auth)/actions";
 import { requireUser } from "@/lib/auth";
 import { ATTENDANCE_STATUS, sportLabel } from "@/lib/constants";
 import { Avatar } from "@/components/Avatar";
+import { PushToggle } from "@/components/PushToggle";
 import { AvatarUpload } from "@/components/AvatarUpload";
 import { levelLabel, profileCompletion, qaapAlerts } from "@/lib/health";
 import { ageFrom } from "@/lib/nutrition";
@@ -164,6 +165,11 @@ export default async function ProfilPage({ searchParams }: { searchParams: { ok?
           </ul>
         </div>
       )}
+
+      <div className="card space-y-2">
+        <h2 className="card-title">🔔 Notifications sur ce téléphone</h2>
+        <PushToggle />
+      </div>
 
       <details className="card">
         <summary className="cursor-pointer font-display font-semibold uppercase tracking-wide text-violet-400">📱 Installer Arrow sur ton téléphone</summary>

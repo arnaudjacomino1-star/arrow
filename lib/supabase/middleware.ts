@@ -1,7 +1,7 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC_PATHS = ["/", "/connexion", "/inscription", "/mot-de-passe-oublie", "/auth", "/api/health/push"];
+const PUBLIC_PATHS = ["/", "/connexion", "/inscription", "/mot-de-passe-oublie", "/auth", "/api/health/push", "/api/push/dispatch"];
 
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request });

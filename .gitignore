@@ -8,3 +8,7 @@ out/
 next-env.d.ts
 .DS_Store
 .vercel
+
+# fichiers privés (clés)
+*.local.sql
+.env.push.local

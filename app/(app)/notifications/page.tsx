@@ -1,7 +1,8 @@
+import { PushToggle } from "@/components/PushToggle";
 import { requireUser } from "@/lib/auth";
 import { clearRead, markAllRead } from "./actions";
 
-const ICON: Record<string, string> = { seance: "📅", retour: "💬", note: "📝", forme: "⚠️", message: "✉️", video: "🎥" };
+const ICON: Record<string, string> = { rappel: "⏰", seance: "📅", retour: "💬", note: "📝", forme: "⚠️", message: "✉️", video: "🎥" };
 
 export default async function NotificationsPage() {
   const { supabase, user } = await requireUser();
@@ -24,6 +25,9 @@ export default async function NotificationsPage() {
             </form>
           )}
         </div>
+      </div>
+      <div className="card">
+        <PushToggle />
       </div>
       {list.length === 0 ? (
         <p className="card text-sm text-zinc-500">Rien de neuf pour l&apos;instant.</p>
