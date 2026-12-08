@@ -95,3 +95,31 @@ export const ATTENDANCE_STATUS = [
   { slug: "excuse", label: "Excusé", color: "#8b5cf6" },
   { slug: "absent", label: "Absent", color: "#ef4444" },
 ] as const;
+
+// ---------- Matériel (filtre du catalogue) ----------
+export const EQUIPMENT_GROUPS = [
+  { slug: "barre", label: "Barre" },
+  { slug: "halteres", label: "Haltères" },
+  { slug: "poulie", label: "Poulie" },
+  { slug: "machine", label: "Machine" },
+  { slug: "smith", label: "Smith machine" },
+  { slug: "kettlebell", label: "Kettlebell" },
+  { slug: "elastique", label: "Élastique" },
+  { slug: "pdc", label: "Poids du corps" },
+] as const;
+
+/** Catégories de matériel d'un exercice, déduites de sa liste « équipement ». */
+export function equipmentGroups(equipment: string[] | null | undefined): string[] {
+  const items = (equipment ?? []).map((e) => e.toLowerCase());
+  const all = items.join(" | ");
+  const g = new Set<string>();
+  if (/smith/.test(all)) g.add("smith");
+  if (/poulie|vis-à-vis/.test(all)) g.add("poulie");
+  if (/haltère/.test(all)) g.add("halteres");
+  if (/kettlebell/.test(all)) g.add("kettlebell");
+  if (/élastique|mini-bande|bande/.test(all)) g.add("elastique");
+  if (/machine|presse|pec deck|chaise romaine|banc ghd|leg curl|leg extension|belt squat/.test(all.replace(/smith machine/g, ""))) g.add("machine");
+  if (!g.has("poulie") && items.some((e) => /^(barre|trap bar|landmine)/.test(e) && !/traction|parallèle|fixe|poignées/.test(e))) g.add("barre");
+  if (!items.length || items.every((e) => /^(aucun|poids du corps|tapis|banc|box|barre de traction|barre fixe|barre à poignées|barres parallèles|anneaux|mur|step|marche|sol|chaise|ceinture de lest|gilet lesté|sliders|ballon|poignées|support|partenaire|roue|cales)/.test(e))) g.add("pdc");
+  return Array.from(g);
+}

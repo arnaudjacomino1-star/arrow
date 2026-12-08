@@ -2,11 +2,11 @@ import Link from "next/link";
 import { Icon } from "@/components/Icon";
 import { SPORT_THEMES } from "@/lib/theme";
 import { requireUser } from "@/lib/auth";
-import { GENERAL_LEVELS, MUSCLES, SPORTS, TENNIS_ADULT_LEVELS, TENNIS_LEVELS, levelInfo, sportLabel } from "@/lib/constants";
+import { EQUIPMENT_GROUPS, GENERAL_LEVELS, MUSCLES, SPORTS, equipmentGroups, TENNIS_ADULT_LEVELS, TENNIS_LEVELS, levelInfo, sportLabel } from "@/lib/constants";
 import { withParams } from "@/lib/utils";
 import type { Exercise } from "@/lib/types";
 
-type SP = { sport?: string; niveau?: string; muscle?: string; q?: string };
+type SP = { sport?: string; niveau?: string; muscle?: string; q?: string; materiel?: string };
 
 function FilterGroup({
   title,
@@ -59,20 +59,23 @@ export default async function CataloguePage({ searchParams }: { searchParams: SP
     niveau: searchParams.niveau,
     muscle: searchParams.muscle,
     q: searchParams.q,
+    materiel: searchParams.materiel,
   };
 
-  let query = supabase.from("exercises").select("id,name,sports,level,description,primary_muscles,image_url").order("name");
+  let query = supabase.from("exercises").select("id,name,sports,level,description,primary_muscles,image_url,equipment").order("name");
   if (current.sport) query = query.contains("sports", [current.sport]);
   if (current.niveau) query = query.eq("level", current.niveau);
   if (current.muscle) query = query.contains("primary_muscles", [current.muscle]);
   if (current.q) query = query.ilike("name", `%${current.q}%`);
   const { data, error } = await query;
   if (error) throw new Error(error.message);
-  const exercises = (data ?? []) as Pick<Exercise, "id" | "name" | "sports" | "level" | "description" | "primary_muscles" | "image_url">[];
+  const exercises = ((data ?? []) as Pick<Exercise, "id" | "name" | "sports" | "level" | "description" | "primary_muscles" | "image_url" | "equipment">[]).filter(
+    (ex) => !current.materiel || equipmentGroups(ex.equipment).includes(current.materiel)
+  );
 
   const showTennisLevels = !current.sport || current.sport === "tennis";
   // Nombre d'exercices par sport (tuiles du haut)
-  const { data: allSports } = current.sport || current.q || current.niveau || current.muscle ? { data: null } : await supabase.from("exercises").select("sports");
+  const { data: allSports } = current.sport || current.q || current.niveau || current.muscle || current.materiel ? { data: null } : await supabase.from("exercises").select("sports");
   const counts = new Map<string, number>();
   ((allSports ?? []) as { sports: string[] }[]).forEach((r) => r.sports.forEach((x) => counts.set(x, (counts.get(x) ?? 0) + 1)));
   const st = current.sport ? SPORT_THEMES[current.sport] : null;
@@ -86,12 +89,14 @@ export default async function CataloguePage({ searchParams }: { searchParams: SP
           {current.sport && <input type="hidden" name="sport" value={current.sport} />}
           {current.niveau && <input type="hidden" name="niveau" value={current.niveau} />}
           {current.muscle && <input type="hidden" name="muscle" value={current.muscle} />}
+          {current.materiel && <input type="hidden" name="materiel" value={current.materiel} />}
           <input className="input" name="q" defaultValue={current.q} placeholder="Rechercher…" />
         </form>
         <FilterGroup title="Sport" items={[...SPORTS]} param="sport" current={current} />
         <FilterGroup title="Niveau" items={[...GENERAL_LEVELS]} param="niveau" current={current} />
         {showTennisLevels && <FilterGroup title="Tennis jeunes (Galaxie)" items={[...TENNIS_LEVELS]} param="niveau" current={current} />}
         {showTennisLevels && <FilterGroup title="Tennis adultes" items={[...TENNIS_ADULT_LEVELS]} param="niveau" current={current} />}
+        <FilterGroup title="Matériel" items={[...EQUIPMENT_GROUPS]} param="materiel" current={current} />
         <FilterGroup title="Muscle principal" items={[...MUSCLES]} param="muscle" current={current} />
       </aside>
 
