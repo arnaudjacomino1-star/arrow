@@ -9,7 +9,7 @@ import { themeFor } from "@/lib/theme";
 export function TopNav({ isAdmin, isStaff }: { isAdmin: boolean; isStaff: boolean }) {
   const pathname = usePathname();
   return (
-    <nav className="no-scrollbar -mb-px flex gap-0.5 overflow-x-auto">
+    <nav className="-mb-px flex flex-wrap gap-x-0.5">
       {visibleNav(isStaff, isAdmin).map((t) => {
         const active = isActive(pathname, t.href);
         const c = themeFor(t.href).a;
@@ -17,7 +17,7 @@ export function TopNav({ isAdmin, isStaff }: { isAdmin: boolean; isStaff: boolea
           <Link
             key={t.href}
             href={t.href}
-            className={`group flex items-center gap-1.5 whitespace-nowrap border-b-2 px-3 py-3 font-display text-sm font-semibold uppercase tracking-wider transition ${
+            className={`group flex items-center gap-1.5 whitespace-nowrap border-b-2 px-2.5 py-2.5 font-display text-sm font-semibold uppercase tracking-wider transition ${
               active ? "text-white" : "border-transparent text-zinc-400 hover:text-zinc-100"
             }`}
             style={active ? { borderColor: c } : undefined}
