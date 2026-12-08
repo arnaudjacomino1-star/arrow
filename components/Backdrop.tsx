@@ -5,7 +5,8 @@ import { rgbOf, themeFor, type Motif } from "@/lib/theme";
 
 // Décor de fond qui change selon la rubrique (et le sport dans le catalogue) :
 // 2 halos de couleur qui bougent lentement + un motif dessiné en filigrane.
-function MotifSvg({ motif, color }: { motif: Motif; color: string }) {
+function MotifSvg({ motif }: { motif: Motif }) {
+  const color = "currentColor";
   const s = { stroke: color, fill: "none", strokeWidth: 1.2 } as const;
   switch (motif) {
     case "dots":
@@ -115,6 +116,20 @@ function MotifSvg({ motif, color }: { motif: Motif; color: string }) {
   }
 }
 
+/** Le décor seul (halos + motif), aux couleurs des variables --a / --b. */
+export function DecorLayer({ motif }: { motif: Motif }) {
+  return (
+    <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-night-950">
+      <div className="arrow-blob absolute -right-40 -top-48 h-[38rem] w-[38rem] rounded-full opacity-[0.28] blur-3xl" style={{ background: "rgb(var(--a))" }} />
+      <div className="arrow-blob-2 absolute -bottom-56 -left-40 h-[34rem] w-[34rem] rounded-full opacity-[0.22] blur-3xl" style={{ background: "rgb(var(--b))" }} />
+      <div className="absolute inset-0 opacity-[0.08] [mask-image:radial-gradient(ellipse_at_top_right,black_20%,transparent_75%)]" style={{ color: "rgb(var(--a))" }}>
+        <MotifSvg motif={motif} />
+      </div>
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_40%,rgba(11,6,20,0.85)_100%)]" />
+    </div>
+  );
+}
+
 export function Backdrop() {
   const pathname = usePathname();
   const sp = useSearchParams();
@@ -122,14 +137,7 @@ export function Backdrop() {
   return (
     <>
       <style>{`:root{--a:${rgbOf(t.a)};--b:${rgbOf(t.b)};}`}</style>
-      <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-night-950">
-        <div className="arrow-blob absolute -right-40 -top-48 h-[38rem] w-[38rem] rounded-full opacity-[0.28] blur-3xl transition-colors duration-700" style={{ background: t.a }} />
-        <div className="arrow-blob-2 absolute -bottom-56 -left-40 h-[34rem] w-[34rem] rounded-full opacity-[0.22] blur-3xl transition-colors duration-700" style={{ background: t.b }} />
-        <div className="absolute inset-0 opacity-[0.07] [mask-image:radial-gradient(ellipse_at_top_right,black_20%,transparent_75%)]">
-          <MotifSvg motif={t.motif} color={t.a} />
-        </div>
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_40%,rgba(11,6,20,0.85)_100%)]" />
-      </div>
+      <DecorLayer motif={t.motif} />
     </>
   );
 }

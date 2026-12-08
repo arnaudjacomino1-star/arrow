@@ -3,11 +3,12 @@ import { notFound } from "next/navigation";
 import { ConfirmButton } from "@/components/ConfirmButton";
 import { LiveForm } from "@/components/LiveForm";
 import { requireUser } from "@/lib/auth";
-import { SESSION_STATUS, SPORTS, sportLabel, statusInfo } from "@/lib/constants";
+import { SESSION_STATUS, SPORTS, statusInfo } from "@/lib/constants";
 import type { Profile, SessionBlock, SessionComment, SessionExercise, SetLog, TrainingGroup, WorkoutSession } from "@/lib/types";
 import { referenceMax, type RefMax } from "@/lib/strength";
 import { bestE1rm } from "@/lib/progression";
 import { ExerciseBoard } from "./ExerciseBoard";
+import { SportBanner, SportTheme } from "@/components/SportTheme";
 import { saveAsTemplate } from "../../programmes/actions";
 import { addDays, formatDate, today } from "@/lib/utils";
 import {
@@ -122,34 +123,34 @@ export default async function SeancePage({ params, searchParams }: { params: { i
         </p>
       )}
 
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-sm font-semibold uppercase tracking-wider" style={{ color: statusInfo(s.status).color }}>
-            {statusInfo(s.status).label} · {formatDate(s.date, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
-          </p>
-          <h1 className="h1">{s.title}</h1>
-          <p className="text-zinc-400">
-            {[
-              s.sport ? sportLabel(s.sport) : null,
-              !isMine ? `Séance de ${nameOf(s.user_id)}` : null,
-              programmedBy ? `Programmée par ${nameOf(programmedBy)}` : null,
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <form action={duplicateSession} className="flex gap-2">
-            <input type="hidden" name="id" value={s.id} />
-            <input className="input w-40" type="date" name="date" defaultValue={today()} />
-            <button className="btn-ghost">Dupliquer</button>
-          </form>
-          <form action={deleteSession}>
-            <input type="hidden" name="id" value={s.id} />
-            <ConfirmButton message="Supprimer cette séance ?">Supprimer</ConfirmButton>
-          </form>
-        </div>
-      </div>
+      <SportTheme sport={s.sport} />
+      <SportBanner
+        sport={s.sport}
+        eyebrow={
+          <span className="flex items-center gap-2">
+            <span className="rounded-full px-2 py-0.5" style={{ background: statusInfo(s.status).color, color: "#0b0614" }}>{statusInfo(s.status).label}</span>
+            {formatDate(s.date, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
+          </span>
+        }
+        title={s.title}
+        subtitle={[
+          !isMine ? `Séance de ${nameOf(s.user_id)}` : null,
+          programmedBy ? `Programmée par ${nameOf(programmedBy)}` : null,
+          s.duration_min ? `${s.duration_min} min` : null,
+        ]
+          .filter(Boolean)
+          .join(" · ")}
+      >
+        <form action={duplicateSession} className="flex gap-2">
+          <input type="hidden" name="id" value={s.id} />
+          <input className="input w-40 border-white/30 bg-black/25" type="date" name="date" defaultValue={today()} />
+          <button className="btn bg-black/30 text-white backdrop-blur hover:bg-black/45">Dupliquer</button>
+        </form>
+        <form action={deleteSession}>
+          <input type="hidden" name="id" value={s.id} />
+          <ConfirmButton message="Supprimer cette séance ?">Supprimer</ConfirmButton>
+        </form>
+      </SportBanner>
 
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
         <section className="space-y-6">

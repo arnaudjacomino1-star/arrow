@@ -99,3 +99,22 @@ export function computeTargets(
     fat: Math.round(fat),
   };
 }
+
+/**
+ * Ajustement selon l'entraînement du jour (« glucides périodisés ») :
+ * jour d'entraînement = + énergie (surtout en glucides) selon durée × RPE,
+ * jour de repos = un peu moins de glucides.
+ */
+export function dayAdjust(t: Targets | null, sessions: { duration_min: number | null; rpe: number | null; status: string }[]) {
+  if (!t) return null;
+  const list = sessions.filter((s) => s.status !== "annulee");
+  if (!list.length) {
+    const cut = Math.round(t.carbs * 0.15);
+    return { kind: "repos" as const, targets: { ...t, carbs: t.carbs - cut, kcal: t.kcal - cut * 4 }, delta: -cut * 4, minutes: 0 };
+  }
+  const minutes = list.reduce((a, s) => a + (s.duration_min ?? 60), 0);
+  const effort = list.reduce((a, s) => a + (s.duration_min ?? 60) * (s.rpe ?? 6), 0);
+  const extra = Math.min(900, Math.round(effort * 0.6)); // ≈ 250 kcal pour 1 h à RPE 7
+  const extraCarbs = Math.round(extra / 4);
+  return { kind: "entrainement" as const, targets: { ...t, carbs: t.carbs + extraCarbs, kcal: t.kcal + extraCarbs * 4 }, delta: extraCarbs * 4, minutes };
+}

@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { SportBanner, SportTheme } from "@/components/SportTheme";
+import { SPORT_THEMES } from "@/lib/theme";
 import { notFound } from "next/navigation";
 import { BodyMap } from "@/components/BodyMap";
 import { ConfirmButton } from "@/components/ConfirmButton";
@@ -43,31 +45,41 @@ export default async function ExercisePage({ params }: { params: { id: string } 
     <div className="space-y-6">
       <Link href="/catalogue" className="text-sm text-zinc-400 hover:text-white">← Catalogue</Link>
 
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <div className="mb-2 flex flex-wrap items-center gap-2">
-            <span className="chip gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-full" style={{ background: lvl.color }} />
-              {lvl.label}
-            </span>
-            {ex.sports.map((s) => (
-              <Link key={s} href={`/catalogue?sport=${s}`} className="chip hover:border-arrow-500">{sportLabel(s)}</Link>
-            ))}
-          </div>
-          <h1 className="h1">{ex.name}</h1>
-          {ex.description && <p className="mt-2 max-w-2xl text-zinc-300">{ex.description}</p>}
-          {ex.equipment.length > 0 && <p className="mt-2 text-sm text-zinc-500">Matériel : {ex.equipment.join(", ")}</p>}
-        </div>
+      <SportTheme sport={ex.sports[0]} />
+      <SportBanner
+        sport={ex.sports[0]}
+        eyebrow={
+          <span className="flex items-center gap-1.5">
+            <span className="h-2.5 w-2.5 rounded-full ring-2 ring-white/60" style={{ background: lvl.color }} />
+            {lvl.label}
+          </span>
+        }
+        title={ex.name}
+        subtitle={ex.equipment.length > 0 ? `Matériel : ${ex.equipment.join(", ")}` : undefined}
+      >
         {isStaff && (
-          <div className="flex gap-2">
-            <Link href={`/catalogue/${ex.id}/modifier`} className="btn-ghost">Modifier</Link>
+          <>
+            <Link href={`/catalogue/${ex.id}/modifier`} className="btn bg-black/30 text-white backdrop-blur hover:bg-black/45">Modifier</Link>
             <form action={deleteExercise}>
               <input type="hidden" name="id" value={ex.id} />
               <ConfirmButton message={`Supprimer « ${ex.name} » ?`}>Supprimer</ConfirmButton>
             </form>
-          </div>
+          </>
         )}
+      </SportBanner>
+      <div className="flex flex-wrap gap-1.5">
+        {ex.sports.map((sp) => (
+          <Link
+            key={sp}
+            href={`/catalogue?sport=${sp}`}
+            className="chip"
+            style={SPORT_THEMES[sp] ? { borderColor: `${SPORT_THEMES[sp].a}66`, color: SPORT_THEMES[sp].a, background: `${SPORT_THEMES[sp].a}14` } : undefined}
+          >
+            {sportLabel(sp)}
+          </Link>
+        ))}
       </div>
+      {ex.description && <p className="max-w-3xl text-lg text-zinc-200">{ex.description}</p>}
 
       <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
         <div className="space-y-6">

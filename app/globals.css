@@ -100,3 +100,13 @@ body {
 }
 
 .h1.text-center::after { margin-left: auto; margin-right: auto; }
+
+/* Bandeau qui défile (page d'accueil) */
+@keyframes arrow-marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+.arrow-marquee { animation: arrow-marquee 40s linear infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .arrow-marquee { animation: none; }
+}

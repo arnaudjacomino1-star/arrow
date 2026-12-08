@@ -148,3 +148,48 @@ export async function addOffFood(formData: FormData) {
   if (error) throw new Error(error.message);
   revalidatePath("/nutrition");
 }
+
+// ---------- Copier un repas / une journée ----------
+type LogRow = { name: string; food_id: string | null; grams: number; kcal: number; protein: number; carbs: number; fat: number; meal: string };
+
+export async function copyMeal(formData: FormData) {
+  const { supabase, user } = await requireUser();
+  const from = String(formData.get("from"));
+  const to = String(formData.get("to"));
+  const meal = String(formData.get("meal") ?? "");
+  let q = supabase.from("food_logs").select("name, food_id, grams, kcal, protein, carbs, fat, meal").eq("user_id", user.id).eq("date", from);
+  if (meal) q = q.eq("meal", meal);
+  const { data } = await q;
+  const rows = (data ?? []) as LogRow[];
+  if (rows.length) await supabase.from("food_logs").insert(rows.map((r) => ({ ...r, user_id: user.id, date: to })));
+  revalidatePath("/nutrition");
+}
+
+// ---------- Repas favoris ----------
+export async function saveFavorite(formData: FormData) {
+  const { supabase, user } = await requireUser();
+  const date = String(formData.get("date"));
+  const meal = String(formData.get("meal"));
+  const name = String(formData.get("name") ?? "").trim() || "Mon repas";
+  const { data } = await supabase.from("food_logs").select("name, food_id, grams, kcal, protein, carbs, fat").eq("user_id", user.id).eq("date", date).eq("meal", meal);
+  if (!data?.length) return;
+  await supabase.from("meal_favorites").insert({ user_id: user.id, name, items: data });
+  revalidatePath("/nutrition");
+}
+
+export async function addFavorite(formData: FormData) {
+  const { supabase, user } = await requireUser();
+  const { data: fav } = await supabase.from("meal_favorites").select("items").eq("id", String(formData.get("id"))).single();
+  const items = ((fav?.items ?? []) as Omit<LogRow, "meal">[]).slice(0, 40);
+  if (items.length)
+    await supabase.from("food_logs").insert(
+      items.map((i) => ({ ...i, user_id: user.id, date: String(formData.get("date")), meal: String(formData.get("meal") ?? "dejeuner") }))
+    );
+  revalidatePath("/nutrition");
+}
+
+export async function deleteFavorite(formData: FormData) {
+  const { supabase } = await requireUser();
+  await supabase.from("meal_favorites").delete().eq("id", String(formData.get("id")));
+  revalidatePath("/nutrition");
+}
