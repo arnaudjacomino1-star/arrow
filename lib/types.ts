@@ -57,6 +57,7 @@ export interface Exercise {
   equipment: string[];
   video_url: string | null;
   image_url: string | null;
+  court_diagram?: { template: string; format?: string; notes?: string } | null;
 }
 
 export type SessionStatus = "prevue" | "faite" | "annulee";

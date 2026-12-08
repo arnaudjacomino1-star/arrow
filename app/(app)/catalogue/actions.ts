@@ -39,6 +39,9 @@ export async function saveExercise(formData: FormData) {
     equipment: commaList(formData.get("equipment")),
     video_url: str(formData.get("video_url")),
     image_url: imageUrl,
+    court_diagram: str(formData.get("court_template"))
+      ? { template: str(formData.get("court_template")), format: str(formData.get("court_format")) ?? undefined, notes: str(formData.get("court_notes")) ?? undefined }
+      : null,
   };
 
   let savedId = id;

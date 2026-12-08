@@ -1,3 +1,4 @@
+import { FORMATS, TEMPLATES } from "@/lib/court";
 import { GENERAL_LEVELS, MUSCLES, SPORTS, TENNIS_ADULT_LEVELS, TENNIS_LEVELS } from "@/lib/constants";
 import type { Exercise } from "@/lib/types";
 
@@ -105,6 +106,31 @@ export function ExerciseForm({ action, exercise }: { action: (fd: FormData) => P
             <label className="label" htmlFor="image_url">…ou lien d&apos;image</label>
             <input className="input" id="image_url" name="image_url" type="url" defaultValue={exercise?.image_url ?? ""} />
           </div>
+        </div>
+      </div>
+
+      <div className="card space-y-4">
+        <h2 className="card-title">Tennis : schéma du terrain</h2>
+        <p className="text-xs text-zinc-400">Optionnel. Choisis un schéma type et le format de terrain (Galaxie pour les jeunes).</p>
+        <div className="grid gap-4 md:grid-cols-2">
+          <div>
+            <label className="label" htmlFor="court_template">Schéma</label>
+            <select className="input" id="court_template" name="court_template" defaultValue={exercise?.court_diagram?.template ?? ""}>
+              <option value="">— Aucun —</option>
+              {TEMPLATES.map((t) => <option key={t.slug} value={t.slug}>{t.label}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className="label" htmlFor="court_format">Format du terrain</label>
+            <select className="input" id="court_format" name="court_format" defaultValue={exercise?.court_diagram?.format ?? ""}>
+              <option value="">Selon le niveau</option>
+              {Object.values(FORMATS).map((f) => <option key={f.slug} value={f.slug}>{f.label} ({f.age})</option>)}
+            </select>
+          </div>
+        </div>
+        <div>
+          <label className="label" htmlFor="court_notes">Mise en place (texte libre)</label>
+          <input className="input" id="court_notes" name="court_notes" defaultValue={exercise?.court_diagram?.notes ?? ""} placeholder="ex : 3 plots sur la ligne de service, 2 groupes de 4" />
         </div>
       </div>
 

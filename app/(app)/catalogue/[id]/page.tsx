@@ -3,6 +3,8 @@ import { SportBanner, SportTheme } from "@/components/SportTheme";
 import { SPORT_THEMES } from "@/lib/theme";
 import { notFound } from "next/navigation";
 import { BodyMap } from "@/components/BodyMap";
+import { CourtDiagram, CourtLegend } from "@/components/CourtDiagram";
+import { FORMATS, formatForLevel, TEMPLATE_HINTS, TEMPLATES, type CourtFormat } from "@/lib/court";
 import { ConfirmButton } from "@/components/ConfirmButton";
 import { requireUser } from "@/lib/auth";
 import { levelInfo, muscleLabel, sportLabel } from "@/lib/constants";
@@ -38,6 +40,10 @@ export default async function ExercisePage({ params }: { params: { id: string } 
   const { data } = await supabase.from("exercises").select("*").eq("id", params.id).maybeSingle();
   if (!data) notFound();
   const ex = data as Exercise;
+  const isCourt = !!ex.court_diagram || ex.level.startsWith("galaxie_") || ex.level.startsWith("tennis_adulte");
+  const courtFormat: CourtFormat = ((ex.court_diagram?.format as CourtFormat) || formatForLevel(ex.level));
+  const fmt = FORMATS[courtFormat] ?? FORMATS.adulte;
+  const tpl = ex.court_diagram?.template;
   const lvl = levelInfo(ex.level);
   const embed = embedUrl(ex.video_url);
 
@@ -108,6 +114,36 @@ export default async function ExercisePage({ params }: { params: { id: string } 
         </div>
 
         <div className="space-y-6">
+          {isCourt && (
+            <div className="card">
+              <h2 className="card-title">Mise en place</h2>
+              <p className="mt-1 text-xs text-zinc-400">Format conseillé : <span className="font-semibold" style={{ color: fmt.accent }}>{fmt.label}</span> · {fmt.age}</p>
+              <dl className="mt-3 space-y-2 text-sm">
+                {([["Terrain", fmt.terrain], ["Filet", fmt.filet], ["Balle", fmt.balle], ["Raquette", fmt.raquette]] as const).map(([k, v]) => (
+                  <div key={k} className="flex gap-3"><dt className="w-20 shrink-0 text-zinc-400">{k}</dt><dd className="text-zinc-100">{v}</dd></div>
+                ))}
+              </dl>
+              {ex.equipment.length > 0 && (
+                <>
+                  <h3 className="mt-4 text-xs font-semibold uppercase tracking-wide text-zinc-400">Matériel nécessaire</h3>
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {ex.equipment.map((e) => <span key={e} className="rounded-full bg-white/10 px-2.5 py-1 text-xs text-zinc-100">{e}</span>)}
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+          {tpl && (
+            <div className="card">
+              <h2 className="card-title">Schéma du terrain</h2>
+              <p className="mt-1 text-xs text-zinc-400">{TEMPLATES.find((t) => t.slug === tpl)?.label}</p>
+              <div className="mt-3"><CourtDiagram template={tpl} format={courtFormat} idPrefix={`c-${ex.id.slice(0, 8)}`} /></div>
+              <div className="mt-3"><CourtLegend /></div>
+              {(ex.court_diagram?.notes || TEMPLATE_HINTS[tpl]) && (
+                <p className="mt-3 rounded-lg bg-white/5 p-3 text-sm text-zinc-200">{ex.court_diagram?.notes || TEMPLATE_HINTS[tpl]}</p>
+              )}
+            </div>
+          )}
           <div className="card">
             <h2 className="card-title">Zones travaillées</h2>
             <div className="mt-4">
