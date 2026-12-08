@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { Icon } from "@/components/Icon";
+import { SPORT_THEMES } from "@/lib/theme";
 import { requireUser } from "@/lib/auth";
 import { GENERAL_LEVELS, MUSCLES, SPORTS, TENNIS_ADULT_LEVELS, TENNIS_LEVELS, levelInfo, sportLabel } from "@/lib/constants";
 import { withParams } from "@/lib/utils";
@@ -69,6 +71,12 @@ export default async function CataloguePage({ searchParams }: { searchParams: SP
   const exercises = (data ?? []) as Pick<Exercise, "id" | "name" | "sports" | "level" | "description" | "primary_muscles" | "image_url">[];
 
   const showTennisLevels = !current.sport || current.sport === "tennis";
+  // Nombre d'exercices par sport (tuiles du haut)
+  const { data: allSports } = current.sport || current.q || current.niveau || current.muscle ? { data: null } : await supabase.from("exercises").select("sports");
+  const counts = new Map<string, number>();
+  ((allSports ?? []) as { sports: string[] }[]).forEach((r) => r.sports.forEach((x) => counts.set(x, (counts.get(x) ?? 0) + 1)));
+  const st = current.sport ? SPORT_THEMES[current.sport] : null;
+  const themeOf = (sp: string[]) => SPORT_THEMES[current.sport ?? sp[0]] ?? { a: "#7c3aed", b: "#dc2626", icon: "dumbbell" as const };
 
   return (
     <div className="grid gap-8 lg:grid-cols-[240px_1fr]">
@@ -88,21 +96,60 @@ export default async function CataloguePage({ searchParams }: { searchParams: SP
       </aside>
 
       <section>
-        <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <h1 className="h1">{current.sport ? sportLabel(current.sport) : "Catalogue"}</h1>
-            <p className="mt-1 text-sm text-zinc-400">
-              {exercises.length} exercice{exercises.length > 1 ? "s" : ""}
-              {current.niveau && ` · ${levelInfo(current.niveau).label}`}
-              {current.q && ` · « ${current.q} »`}
-            </p>
+        {st ? (
+          <div className="relative mb-6 overflow-hidden rounded-3xl p-6 shadow-2xl" style={{ background: `linear-gradient(120deg, ${st.a}, ${st.b})` }}>
+            <div className="absolute -right-6 -top-6 text-white/15"><Icon name={st.icon} size={180} strokeWidth={1.2} /></div>
+            <div className="relative flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <Link href="/catalogue" className="text-xs font-semibold uppercase tracking-wider text-white/80 hover:text-white">← Tous les sports</Link>
+                <h1 className="mt-1 font-display text-4xl font-bold uppercase tracking-wide text-white drop-shadow md:text-5xl">{sportLabel(current.sport)}</h1>
+                <p className="mt-1 text-sm font-medium text-white/85">
+                  {exercises.length} exercice{exercises.length > 1 ? "s" : ""}
+                  {current.niveau && ` · ${levelInfo(current.niveau).label}`}
+                  {current.q && ` · « ${current.q} »`}
+                </p>
+              </div>
+              {isStaff && <Link href="/catalogue/nouveau" className="btn bg-black/30 text-white backdrop-blur hover:bg-black/45">+ Ajouter un exercice</Link>}
+            </div>
           </div>
-          {isStaff && (
-            <Link href="/catalogue/nouveau" className="btn-primary">
-              + Ajouter un exercice
-            </Link>
-          )}
-        </div>
+        ) : (
+          <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <h1 className="h1">Catalogue</h1>
+              <p className="mt-1 text-sm text-zinc-400">
+                {exercises.length} exercice{exercises.length > 1 ? "s" : ""}
+                {current.niveau && ` · ${levelInfo(current.niveau).label}`}
+                {current.q && ` · « ${current.q} »`}
+              </p>
+            </div>
+            {isStaff && (
+              <Link href="/catalogue/nouveau" className="btn-primary">
+                + Ajouter un exercice
+              </Link>
+            )}
+          </div>
+        )}
+
+        {counts.size > 0 && (
+          <div className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+            {SPORTS.map((sp) => {
+              const t = SPORT_THEMES[sp.slug];
+              if (!t) return null;
+              return (
+                <Link
+                  key={sp.slug}
+                  href={`/catalogue?sport=${sp.slug}`}
+                  className="group relative h-24 overflow-hidden rounded-2xl p-3 shadow-lg transition hover:-translate-y-0.5 hover:shadow-2xl"
+                  style={{ background: `linear-gradient(135deg, ${t.a}, ${t.b})` }}
+                >
+                  <span className="absolute -bottom-3 -right-3 text-white/20 transition group-hover:scale-110"><Icon name={t.icon} size={72} strokeWidth={1.4} /></span>
+                  <span className="relative block font-display text-lg font-bold uppercase leading-tight text-white drop-shadow">{sp.label}</span>
+                  <span className="relative text-xs font-semibold text-white/80">{counts.get(sp.slug) ?? 0} exercices</span>
+                </Link>
+              );
+            })}
+          </div>
+        )}
 
         {exercises.length === 0 ? (
           <div className="card text-center text-zinc-400">Aucun exercice ne correspond à ces filtres.</div>
@@ -114,21 +161,38 @@ export default async function CataloguePage({ searchParams }: { searchParams: SP
                 <Link
                   key={ex.id}
                   href={`/catalogue/${ex.id}`}
-                  className="card group flex flex-col transition hover:-translate-y-0.5 hover:border-arrow-500/60"
+                  className="card group flex flex-col overflow-hidden hover:-translate-y-0.5"
                 >
-                  {ex.image_url && (
+                  {ex.image_url ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={ex.image_url} alt="" className="-mx-5 -mt-5 mb-4 h-36 w-[calc(100%+2.5rem)] rounded-t-2xl object-cover" />
+                  ) : (
+                    (() => {
+                      const t = themeOf(ex.sports);
+                      return (
+                        <div className="relative -mx-5 -mt-5 mb-4 h-16 overflow-hidden rounded-t-2xl" style={{ background: `linear-gradient(120deg, ${t.a}cc, ${t.b}99)` }}>
+                          <span className="absolute -bottom-4 right-3 text-white/30 transition duration-300 group-hover:-translate-y-1 group-hover:text-white/50">
+                            <Icon name={t.icon} size={64} strokeWidth={1.4} />
+                          </span>
+                        </div>
+                      );
+                    })()
                   )}
                   <div className="mb-2 flex items-center gap-2">
                     <span className="h-2.5 w-2.5 rounded-full" style={{ background: lvl.color }} />
                     <span className="text-xs font-semibold uppercase tracking-wider text-zinc-400">{lvl.label}</span>
                   </div>
-                  <h2 className="font-display text-xl font-bold uppercase tracking-wide group-hover:text-arrow-400">{ex.name}</h2>
+                  <h2 className="font-display text-xl font-bold uppercase tracking-wide transition group-hover:text-white">{ex.name}</h2>
                   {ex.description && <p className="mt-1 line-clamp-2 text-sm text-zinc-400">{ex.description}</p>}
                   <div className="mt-auto flex flex-wrap gap-1.5 pt-4">
                     {ex.sports.slice(0, 3).map((s) => (
-                      <span key={s} className="chip">{sportLabel(s)}</span>
+                      <span
+                        key={s}
+                        className="chip"
+                        style={SPORT_THEMES[s] ? { borderColor: `${SPORT_THEMES[s].a}66`, color: SPORT_THEMES[s].a, background: `${SPORT_THEMES[s].a}14` } : undefined}
+                      >
+                        {sportLabel(s)}
+                      </span>
                     ))}
                     {ex.sports.length > 3 && <span className="chip">+{ex.sports.length - 3}</span>}
                   </div>

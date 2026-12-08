@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { Icon } from "@/components/Icon";
+import { SPORT_THEMES } from "@/lib/theme";
 import { requireUser } from "@/lib/auth";
 import { sportLabel } from "@/lib/constants";
 import { BUILTIN_PROGRAMS } from "@/lib/programs";
@@ -25,14 +27,20 @@ export default async function ProgrammesPage() {
       <section>
         <h2 className="card-title mb-3">Programmes Arrow clés en main</h2>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {BUILTIN_PROGRAMS.map((b) => (
-            <Link key={b.slug} href={`/programmes/arrow/${b.slug}`} className="card group transition hover:-translate-y-0.5 hover:border-arrow-500/60">
-              <p className="text-xs font-semibold uppercase tracking-wider text-arrow-400">{sportLabel(b.sport)} · {b.level}</p>
-              <h3 className="mt-1 font-display text-xl font-bold uppercase leading-tight group-hover:text-arrow-400">{b.name}</h3>
-              <p className="mt-1 text-sm text-zinc-400">{b.summary}</p>
-              <p className="mt-3 text-xs text-zinc-500">{b.weeks} semaines · {b.perWeek} séances / sem</p>
-            </Link>
-          ))}
+          {BUILTIN_PROGRAMS.map((b) => {
+            const th = SPORT_THEMES[b.sport] ?? { a: "#7c3aed", b: "#dc2626", icon: "layers" as const };
+            return (
+              <Link key={b.slug} href={`/programmes/arrow/${b.slug}`} className="card group flex flex-col overflow-hidden hover:-translate-y-0.5" style={{ borderColor: `${th.a}40` }}>
+                <div className="relative -mx-5 -mt-5 mb-4 flex h-20 items-end overflow-hidden px-5 pb-2" style={{ background: `linear-gradient(120deg, ${th.a}, ${th.b})` }}>
+                  <span className="absolute -right-3 -top-3 text-white/25 transition duration-300 group-hover:scale-110"><Icon name={th.icon} size={84} strokeWidth={1.4} /></span>
+                  <p className="relative text-xs font-bold uppercase tracking-wider text-white drop-shadow">{sportLabel(b.sport)} · {b.level}</p>
+                </div>
+                <h3 className="font-display text-xl font-bold uppercase leading-tight group-hover:text-white">{b.name}</h3>
+                <p className="mt-1 text-sm text-zinc-400">{b.summary}</p>
+                <p className="mt-auto pt-3 text-xs font-semibold" style={{ color: th.a }}>{b.weeks} semaines · {b.perWeek} séances / sem</p>
+              </Link>
+            );
+          })}
         </div>
       </section>
 

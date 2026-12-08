@@ -4,6 +4,9 @@
 
 :root {
   color-scheme: dark;
+  /* Couleurs de la rubrique en cours (remplacées par le décor) */
+  --a: 124 58 237;
+  --b: 220 38 38;
 }
 
 body {
@@ -17,13 +20,29 @@ body {
 
 @layer components {
   .card {
-    @apply rounded-2xl border border-night-600/60 bg-night-900/70 p-5 shadow-lg shadow-black/30 backdrop-blur;
+    @apply relative rounded-2xl border p-5 shadow-xl shadow-black/30 backdrop-blur-md transition-[border-color,box-shadow,transform] duration-300;
+    border-color: rgb(var(--a) / 0.16);
+    background:
+      linear-gradient(160deg, rgb(var(--a) / 0.09), transparent 38%),
+      linear-gradient(340deg, rgb(var(--b) / 0.06), transparent 40%),
+      rgb(18 10 34 / 0.72);
+  }
+  a.card:hover,
+  .card-hover:hover {
+    border-color: rgb(var(--a) / 0.45);
+    box-shadow: 0 12px 40px -12px rgb(var(--a) / 0.35);
   }
   .card-title {
-    @apply font-display text-lg font-semibold uppercase tracking-wide text-violet-400;
+    @apply font-display text-lg font-semibold uppercase tracking-wide;
+    color: color-mix(in srgb, rgb(var(--a)) 70%, white);
   }
   .h1 {
     @apply font-display text-3xl font-bold uppercase tracking-wide text-white md:text-4xl;
+  }
+  .h1::after {
+    content: "";
+    @apply mt-2 block h-1 w-14 rounded-full;
+    background: linear-gradient(90deg, rgb(var(--a)), rgb(var(--b)));
   }
   .label {
     @apply mb-1 block text-xs font-semibold uppercase tracking-wider text-zinc-400;
@@ -64,3 +83,20 @@ body {
 .no-scrollbar {
   scrollbar-width: none;
 }
+
+/* Halos du décor qui bougent doucement */
+@keyframes arrow-drift {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(-40px, 30px) scale(1.08); }
+}
+@keyframes arrow-drift-2 {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(50px, -30px) scale(1.06); }
+}
+.arrow-blob { animation: arrow-drift 18s ease-in-out infinite; }
+.arrow-blob-2 { animation: arrow-drift-2 22s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .arrow-blob, .arrow-blob-2 { animation: none; }
+}
+
+.h1.text-center::after { margin-left: auto; margin-right: auto; }

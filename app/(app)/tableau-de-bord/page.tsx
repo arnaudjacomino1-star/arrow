@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { AutoSync } from "@/components/AutoSync";
+import { Icon } from "@/components/Icon";
+import { themeFor } from "@/lib/theme";
 import { WellnessForm } from "@/components/WellnessForm";
 import { acwr, wellnessColor, wellnessScore, type Wellness } from "@/lib/load";
 import { requireUser } from "@/lib/auth";
@@ -8,12 +10,20 @@ import { computeTargets } from "@/lib/nutrition";
 import type { NutritionProfile, WorkoutSession } from "@/lib/types";
 import { addDays, formatDate, formatMinutes, today } from "@/lib/utils";
 
+// Carte chiffre-clé, aux couleurs de la rubrique vers laquelle elle mène
 function Stat({ label, value, sub, href }: { label: string; value: React.ReactNode; sub?: React.ReactNode; href: string }) {
+  const th = themeFor(href);
   return (
-    <Link href={href} className="card group transition hover:border-arrow-500/60">
-      <p className="label">{label}</p>
-      <p className="font-display text-4xl font-bold group-hover:text-white">{value}</p>
-      {sub && <p className="mt-1 text-sm text-zinc-400">{sub}</p>}
+    <Link href={href} className="card group overflow-hidden hover:-translate-y-0.5" style={{ borderColor: `${th.a}40` }}>
+      <span className="pointer-events-none absolute -right-8 -top-8 h-28 w-28 rounded-full opacity-25 blur-2xl transition group-hover:opacity-45" style={{ background: th.a }} />
+      <div className="relative flex items-start justify-between gap-2">
+        <p className="label">{label}</p>
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-white shadow" style={{ background: `linear-gradient(135deg, ${th.a}, ${th.b})` }}>
+          <Icon name={th.icon} size={16} />
+        </span>
+      </div>
+      <p className="relative font-display text-4xl font-bold group-hover:text-white">{value}</p>
+      {sub && <p className="relative mt-1 text-sm text-zinc-400">{sub}</p>}
     </Link>
   );
 }

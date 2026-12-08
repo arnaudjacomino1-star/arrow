@@ -119,7 +119,7 @@ export function RestTimer() {
   };
 
   return (
-    <div className="fixed inset-x-0 bottom-0 z-50 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+    <div className="fixed inset-x-0 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-50 px-3 pb-2 md:bottom-0 md:pb-[max(0.75rem,env(safe-area-inset-bottom))]">
       <div className={`mx-auto max-w-xl overflow-hidden rounded-2xl border shadow-2xl backdrop-blur ${finished ? "border-emerald-500 bg-emerald-950/90" : "border-arrow-500/60 bg-night-900/95"}`}>
         <div className="h-1.5 bg-night-700">
           <div className={`h-full transition-[width] duration-300 ${finished ? "bg-emerald-500" : "bg-arrow-500"}`} style={{ width: `${pct}%` }} />

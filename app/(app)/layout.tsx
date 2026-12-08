@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { Suspense } from "react";
+import { Backdrop } from "@/components/Backdrop";
+import { MobileNav } from "@/components/MobileNav";
 import { Avatar } from "@/components/Avatar";
 import { Logo } from "@/components/Logo";
 import { RestTimer } from "@/components/RestTimer";
@@ -16,8 +19,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const badge = (n: number | null) =>
     n ? <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-arrow-600 px-1 text-[10px] font-bold">{n > 9 ? "9+" : n}</span> : null;
   return (
-    <div className="min-h-screen">
-      <header className="sticky top-0 z-30 border-b border-night-600/60 bg-night-950/85 pt-[env(safe-area-inset-top)] backdrop-blur">
+    <div className="relative min-h-screen">
+      <Suspense fallback={null}>
+        <Backdrop />
+      </Suspense>
+      <header className="sticky top-0 z-30 border-b border-white/5 bg-night-950/70 pt-[env(safe-area-inset-top)] backdrop-blur-xl">
+        <div className="absolute inset-x-0 bottom-0 h-px" style={{ background: "linear-gradient(90deg, transparent, rgb(var(--a) / 0.7), rgb(var(--b) / 0.7), transparent)" }} />
         <div className="mx-auto max-w-7xl px-4">
           <div className="flex items-center justify-between py-3">
             <Link href="/tableau-de-bord">
@@ -35,7 +42,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             </Link>
             </div>
           </div>
-          <TopNav isAdmin={profile.role === "admin"} isStaff={profile.role !== "athlete"} />
+          <div className="hidden md:block">
+            <TopNav isAdmin={profile.role === "admin"} isStaff={profile.role !== "athlete"} />
+          </div>
         </div>
       </header>
       {!profile.onboarded_at && (
@@ -46,8 +55,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </div>
         </div>
       )}
-      <main className="mx-auto max-w-7xl px-4 pb-32 pt-8">{children}</main>
+      <main className="mx-auto max-w-7xl px-4 pb-40 pt-6 md:pb-32 md:pt-8">{children}</main>
       <RestTimer />
+      <MobileNav isAdmin={profile.role === "admin"} isStaff={profile.role !== "athlete"} />
     </div>
   );
 }

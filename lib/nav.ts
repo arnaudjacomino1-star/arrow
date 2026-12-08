@@ -1,0 +1,22 @@
+import type { IconName } from "./theme";
+
+export interface NavItem { href: string; label: string; icon: IconName; staff?: boolean; admin?: boolean }
+
+export const NAV: NavItem[] = [
+  { href: "/tableau-de-bord", label: "Accueil", icon: "home" },
+  { href: "/athletes", label: "Athlètes", icon: "users", staff: true },
+  { href: "/catalogue", label: "Catalogue", icon: "book" },
+  { href: "/seances", label: "Séances", icon: "calendar" },
+  { href: "/programmes", label: "Programmes", icon: "layers" },
+  { href: "/records", label: "Records", icon: "trophy" },
+  { href: "/forme", label: "Forme", icon: "heart" },
+  { href: "/sports", label: "Sports", icon: "medal" },
+  { href: "/nutrition", label: "Nutrition", icon: "apple" },
+  { href: "/corps", label: "Corps", icon: "scale" },
+  { href: "/sommeil", label: "Sommeil", icon: "moon" },
+  { href: "/sante", label: "Santé", icon: "activity" },
+  { href: "/admin", label: "Admin", icon: "shield", admin: true },
+];
+
+export const visibleNav = (isStaff: boolean, isAdmin: boolean) => NAV.filter((n) => (!n.staff || isStaff) && (!n.admin || isAdmin));
+export const isActive = (pathname: string, href: string) => pathname === href || pathname.startsWith(href + "/");
