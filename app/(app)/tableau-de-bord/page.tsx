@@ -1,3 +1,4 @@
+import { badgeStats, computeBadges } from "@/lib/badges";
 import Link from "next/link";
 import { AutoSync } from "@/components/AutoSync";
 import { Icon } from "@/components/Icon";
@@ -62,6 +63,10 @@ export default async function DashboardPage() {
   ]);
   const well = (wl ?? null) as Wellness | null;
   const wScore = wellnessScore(well);
+  const bst = await badgeStats(supabase, user.id);
+  const allBadges = computeBadges(bst);
+  const earnedBadges = allBadges.filter((b) => b.earned);
+  const nextBadge = allBadges.filter((b) => !b.earned).sort((a, b) => b.current / b.target - a.current / a.target)[0];
   const charge = acwr((s60 ?? []) as { date: string; status: string; rpe: number | null; duration_min: number | null }[], t);
 
   return (
@@ -96,6 +101,30 @@ export default async function DashboardPage() {
           />
         </div>
       )}
+
+      <div className="grid gap-4 md:grid-cols-3">
+        <Link href="/badges" className="card transition hover:border-arrow-500">
+          <p className="text-sm text-zinc-400">🔥 Série en cours</p>
+          <p className="font-display text-3xl font-bold text-white">
+            {bst.weekStreak} <span className="text-base font-normal text-zinc-400">semaine{bst.weekStreak > 1 ? "s" : ""}</span>
+            {bst.dayStreak > 1 && <span className="text-base font-normal text-zinc-400"> · {bst.dayStreak} jours</span>}
+          </p>
+          <p className="mt-1 text-xs text-zinc-500">
+            {earnedBadges.length} badge{earnedBadges.length > 1 ? "s" : ""} {earnedBadges.slice(-5).map((b) => b.icon).join(" ")}
+            {nextBadge ? ` · prochain : ${nextBadge.icon} ${nextBadge.title} (${nextBadge.current}/${nextBadge.target})` : ""}
+          </p>
+        </Link>
+        <Link href="/seances/generer" className="card transition hover:border-arrow-500">
+          <p className="text-sm text-zinc-400">⚡ Pas de séance prévue ?</p>
+          <p className="font-display text-xl font-bold text-white">Générer une séance</p>
+          <p className="mt-1 text-xs text-zinc-500">Objectif, durée et matériel : l&apos;appli s&apos;occupe du reste.</p>
+        </Link>
+        <Link href="/rapport" className="card transition hover:border-arrow-500">
+          <p className="text-sm text-zinc-400">📊 Ma semaine</p>
+          <p className="font-display text-xl font-bold text-white">Rapport hebdo</p>
+          <p className="mt-1 text-xs text-zinc-500">Volume, records, forme et sommeil des 7 derniers jours.</p>
+        </Link>
+      </div>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Stat

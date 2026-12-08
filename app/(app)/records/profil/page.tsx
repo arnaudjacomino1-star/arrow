@@ -1,24 +1,27 @@
+import { PrintButton } from "@/components/PrintButton";
 import Link from "next/link";
 import { AddTestForm } from "@/components/Records";
 import { RadarChart } from "@/components/RadarChart";
 import { requireUser } from "@/lib/auth";
+import { myPeople } from "@/lib/people";
 import { AXES, computeRadar, levelOf, protocolOf, workDistribution, type TestValue, type WorkRow } from "@/lib/radar";
 import { estimate1RMFromSet, TEST_EXERCISE_NAMES } from "@/lib/strength";
 import { formatTestValue, testType } from "@/lib/tests";
+import { goalForAxis, recommendFor, type CatEx } from "@/lib/generator";
 import type { SetLog } from "@/lib/types";
 import { addDays, formatDate, today } from "@/lib/utils";
 
-export default async function ProfilAthletiquePage({ searchParams }: { searchParams: { u?: string; mode?: string; erreur?: string } }) {
-  const { supabase, user } = await requireUser();
+export default async function ProfilAthletiquePage({ searchParams }: { searchParams: { u?: string; mode?: string; erreur?: string; ok?: string; vs?: string } }) {
+  const { supabase, user, isStaff } = await requireUser();
   const who = searchParams.u ?? user.id;
   const mode = searchParams.mode === "tests" ? "tests" : "seances";
   const withSessions = mode === "seances";
-  const qs = (m: string) => `/records/profil?mode=${m}${searchParams.u ? `&u=${searchParams.u}` : ""}`;
+  const qs = (m: string) => `/records/profil?mode=${m}${searchParams.u ? `&u=${searchParams.u}` : ""}${searchParams.vs ? `&vs=${encodeURIComponent(searchParams.vs)}` : ""}`;
   const back = qs(mode);
   const since = addDays(today(), -56);
 
-  const [{ data: prof }, { data: body }, { data: tests }, { data: hist }, { data: sess }] = await Promise.all([
-    supabase.from("profiles").select("full_name, sex").eq("id", who).maybeSingle(),
+  const [{ data: prof }, { data: body }, { data: tests }, { data: hist }, { data: sess }, { data: cat }] = await Promise.all([
+    supabase.from("profiles").select("full_name, sex, level").eq("id", who).maybeSingle(),
     supabase.from("body_measurements").select("weight_kg, date").eq("user_id", who).not("weight_kg", "is", null).order("date", { ascending: false }).limit(1),
     supabase.from("performance_tests").select("test_type, value, date").eq("user_id", who),
     supabase
@@ -27,6 +30,7 @@ export default async function ProfilAthletiquePage({ searchParams }: { searchPar
       .eq("workout_sessions.user_id", who)
       .gte("workout_sessions.date", addDays(today(), -84)),
     supabase.from("workout_sessions").select("id, sport, duration_min").eq("user_id", who).eq("status", "faite").gte("date", since),
+    supabase.from("exercises").select("id,name,sports,level,primary_muscles,equipment"),
   ]);
 
   // 1RM estimés depuis les séries notées → même code que les tests correspondants
@@ -84,6 +88,49 @@ export default async function ProfilAthletiquePage({ searchParams }: { searchPar
   const weight = body?.[0]?.weight_kg ? Number(body[0].weight_kg) : null;
   const r = computeRadar(values, prof?.sex ?? null, weight);
 
+  // ---------- Comparaison (coach) : un autre athlète, un groupe ou tous ses athlètes ----------
+  const people = await myPeople(supabase, user.id, isStaff);
+  let compare: { label: string; values: (number | null)[] } | null = null;
+  if (isStaff && searchParams.vs) {
+    let ids: string[] = [];
+    let label = "";
+    if (searchParams.vs === "tous") {
+      ids = people.athletes.map((a) => a.id);
+      label = "Moyenne de mes athlètes";
+    } else if (searchParams.vs.startsWith("g:")) {
+      const gid = searchParams.vs.slice(2);
+      const { data: gm } = await supabase.from("group_members").select("athlete_id").eq("group_id", gid);
+      ids = ((gm ?? []) as { athlete_id: string }[]).map((m) => m.athlete_id);
+      label = `Moyenne du groupe ${people.groups.find((g) => g.id === gid)?.name ?? ""}`;
+    } else {
+      ids = [searchParams.vs];
+      label = people.athletes.find((a) => a.id === searchParams.vs)?.full_name ?? "Athlète";
+    }
+    ids = ids.filter((id) => id !== who);
+    if (ids.length) {
+      const [{ data: ps }, { data: ts }, { data: bs }] = await Promise.all([
+        supabase.from("profiles").select("id, sex").in("id", ids),
+        supabase.from("performance_tests").select("user_id, test_type, value, date").in("user_id", ids),
+        supabase.from("body_measurements").select("user_id, weight_kg, date").in("user_id", ids).not("weight_kg", "is", null).order("date", { ascending: false }),
+      ]);
+      const sums = AXES.map(() => ({ s: 0, n: 0 }));
+      for (const id of ids) {
+        const sex = ((ps ?? []) as { id: string; sex: string | null }[]).find((p) => p.id === id)?.sex ?? null;
+        const w = ((bs ?? []) as { user_id: string; weight_kg: number }[]).find((b) => b.user_id === id)?.weight_kg ?? null;
+        const vals = ((ts ?? []) as { user_id: string; test_type: string; value: number; date: string }[])
+          .filter((t) => t.user_id === id)
+          .map((t) => ({ test_type: t.test_type, value: Number(t.value), date: t.date }));
+        computeRadar(vals, sex, w ? Number(w) : null).axes.forEach((a, i) => {
+          if (a.score != null) {
+            sums[i].s += a.score;
+            sums[i].n++;
+          }
+        });
+      }
+      compare = { label: ids.length > 1 ? `${label} (${ids.length})` : label, values: sums.map((x) => (x.n ? Math.round(x.s / x.n) : null)) };
+    }
+  }
+
   const current = r.axes.map((a) => a.score);
   const hasPrev = r.axes.some((a) => a.prev != null && a.prev !== a.score);
   const scored = r.axes.filter((a) => a.score != null);
@@ -92,6 +139,10 @@ export default async function ProfilAthletiquePage({ searchParams }: { searchPar
   const best = sorted[0];
   const worst = sorted.length > 1 ? sorted[sorted.length - 1] : null;
   const axisInfo = (slug: string) => AXES.find((x) => x.slug === slug)!;
+  // Qualités à travailler : les 2 plus faibles sous 60/100
+  const lvlSlug = ["debutant", "intermediaire", "confirme", "expert"].includes(prof?.level ?? "") ? (prof!.level as string) : "intermediaire";
+  const weak = sorted.filter((a) => (a.score ?? 0) < 60).slice(-2).reverse();
+  const recos = weak.map((a) => ({ axis: a.slug, score: a.score, list: recommendFor(a.slug, (cat ?? []) as CatEx[], lvlSlug, 5, (a.score ?? 0) + 7) }));
 
   return (
     <div className="space-y-6">
@@ -99,9 +150,26 @@ export default async function ProfilAthletiquePage({ searchParams }: { searchPar
       <div>
         <h1 className="h1">Profil athlétique{searchParams.u && prof?.full_name ? ` — ${prof.full_name}` : ""}</h1>
         <p className="text-sm text-zinc-400">Chaque qualité est notée de 0 à 100. 100 = très haut niveau amateur.</p>
+        <div className="mt-2"><PrintButton /></div>
       </div>
 
+      {searchParams.ok && <p className="rounded-lg border border-emerald-600/40 bg-emerald-600/10 p-3 text-sm text-emerald-300">{searchParams.ok}</p>}
       {searchParams.erreur && <p className="rounded-lg border border-arrow-600/40 bg-arrow-600/10 p-3 text-sm text-arrow-400">{searchParams.erreur}</p>}
+
+      {isStaff && (people.athletes.length > 0 || people.groups.length > 0) && (
+        <form action="/records/profil" className="flex flex-wrap items-center gap-2">
+          {searchParams.u && <input type="hidden" name="u" value={searchParams.u} />}
+          <input type="hidden" name="mode" value={mode} />
+          <label htmlFor="vs" className="text-sm text-zinc-400">Comparer avec</label>
+          <select id="vs" name="vs" defaultValue={searchParams.vs ?? ""} className="input w-auto">
+            <option value="">— personne —</option>
+            <option value="tous">Moyenne de tous mes athlètes</option>
+            {people.groups.map((g) => <option key={g.id} value={`g:${g.id}`}>Moyenne du groupe {g.name}</option>)}
+            {people.athletes.filter((a) => a.id !== who).map((a) => <option key={a.id} value={a.id}>{a.full_name ?? "Athlète"}</option>)}
+          </select>
+          <button className="btn-ghost text-sm">Comparer</button>
+        </form>
+      )}
 
       <div className="flex flex-wrap items-center gap-3">
         <div className="inline-flex rounded-xl border border-white/10 bg-white/5 p-1 text-sm">
@@ -134,13 +202,37 @@ export default async function ProfilAthletiquePage({ searchParams }: { searchPar
                   series={[
                     { values: current, color: "rgb(var(--a))", label: "Actuel", fill: true },
                     ...(hasPrev ? [{ values: r.axes.map((a) => a.prev ?? a.score), color: "#a1a1aa", label: "Tests précédents", dashed: true }] : []),
+                    ...(compare ? [{ values: compare.values, color: "#facc15", label: compare.label }] : []),
                   ]}
                 />
               </div>
               <div className="mt-2 flex flex-wrap justify-center gap-4 text-xs text-zinc-400">
                 <span className="flex items-center gap-2"><span className="h-0.5 w-5" style={{ background: "rgb(var(--a))" }} />Actuel</span>
                 {hasPrev && <span className="flex items-center gap-2"><span className="h-0 w-5 border-t-2 border-dashed border-zinc-400" />Tests précédents</span>}
+                {compare && <span className="flex items-center gap-2"><span className="h-0.5 w-5 bg-yellow-400" />{compare.label}</span>}
               </div>
+              {compare && (
+                <div className="mt-4 overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead><tr className="text-left text-xs text-zinc-500"><th className="py-1">Qualité</th><th>{searchParams.u ? prof?.full_name ?? "Athlète" : "Moi"}</th><th>{compare.label}</th><th>Écart</th></tr></thead>
+                    <tbody>
+                      {AXES.map((a, i) => {
+                        const me = current[i];
+                        const o = compare!.values[i];
+                        const d = me != null && o != null ? me - o : null;
+                        return (
+                          <tr key={a.slug} className="border-t border-white/5">
+                            <td className="py-1.5" style={{ color: a.color }}>{a.label}</td>
+                            <td className="text-white">{me ?? "—"}</td>
+                            <td className="text-yellow-300">{o ?? "—"}</td>
+                            <td className={d == null ? "text-zinc-500" : d >= 0 ? "text-emerald-400" : "text-arrow-400"}>{d == null ? "—" : d > 0 ? `+${d}` : d}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
               {best && (
                 <div className="mt-4 grid gap-2 text-sm sm:grid-cols-2">
                   <p className="rounded-lg bg-emerald-500/10 p-3"><span className="text-emerald-400">Point fort :</span> {axisInfo(best.slug).label} ({best.score})</p>
@@ -160,6 +252,13 @@ export default async function ProfilAthletiquePage({ searchParams }: { searchPar
         </div>
 
         <div className="space-y-4">
+          <Link href={`/records/batterie${searchParams.u ? `?u=${searchParams.u}` : ""}`} className="card flex items-center justify-between gap-3 transition hover:border-arrow-500">
+            <span>
+              <span className="block font-semibold text-white">📋 Batterie de tests</span>
+              <span className="text-xs text-zinc-400">Saisir tous les résultats d&apos;une séance de tests d&apos;un coup</span>
+            </span>
+            <span className="text-arrow-400">→</span>
+          </Link>
           <AddTestForm userId={searchParams.u} back={back} />
           {withSessions && <p className="text-xs text-zinc-500">Les résultats tirés de tes séances sont marqués « estimé ».</p>}
         </div>
@@ -203,6 +302,34 @@ export default async function ProfilAthletiquePage({ searchParams }: { searchPar
               </div>
             </div>
           )}
+        </div>
+      )}
+
+      {recos.length > 0 && (
+        <div className="card">
+          <h2 className="card-title">🎯 À travailler en priorité</h2>
+          <p className="text-sm text-zinc-400">Exercices du catalogue choisis pour tes qualités les plus faibles.</p>
+          <div className="mt-4 grid gap-4 md:grid-cols-2">
+            {recos.map((rc) => {
+              const info = axisInfo(rc.axis);
+              return (
+                <div key={rc.axis} className="rounded-2xl border border-white/10 bg-white/5 p-4" style={{ borderLeft: `3px solid ${info.color}` }}>
+                  <p className="font-display text-lg font-bold" style={{ color: info.color }}>{info.label} <span className="text-sm font-normal text-zinc-400">· {rc.score}/100</span></p>
+                  <ul className="mt-2 space-y-1 text-sm">
+                    {rc.list.map((e) => (
+                      <li key={e.id}><Link href={`/catalogue/${e.id}`} className="text-zinc-200 hover:text-white hover:underline">• {e.name}</Link></li>
+                    ))}
+                  </ul>
+                  <Link
+                    href={`/seances/generer?go=1&goal=${goalForAxis(rc.axis)}&focus=full&duration=45${searchParams.u ? `&for=${searchParams.u}` : ""}`}
+                    className="btn-ghost mt-3 inline-flex text-sm"
+                  >
+                    ⚡ Générer une séance {info.short.toLowerCase()}
+                  </Link>
+                </div>
+              );
+            })}
+          </div>
         </div>
       )}
 

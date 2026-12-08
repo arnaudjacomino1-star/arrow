@@ -128,9 +128,12 @@ export default async function CataloguePage({ searchParams }: { searchParams: SP
               </p>
             </div>
             {isStaff && (
-              <Link href="/catalogue/nouveau" className="btn-primary">
-                + Ajouter un exercice
-              </Link>
+              <div className="flex flex-wrap gap-2">
+                <Link href="/catalogue/videos" className="btn-ghost">🎬 Vidéos à ajouter</Link>
+                <Link href="/catalogue/nouveau" className="btn-primary">
+                  + Ajouter un exercice
+                </Link>
+              </div>
             )}
           </div>
         )}

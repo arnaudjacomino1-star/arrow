@@ -124,6 +124,11 @@ export default async function SeancesPage({ searchParams }: { searchParams: { m?
             </ul>
           )}
 
+          <Link href={`/seances/generer?date=${selected}`} className="mt-5 flex items-center justify-between rounded-xl border border-arrow-500/40 bg-arrow-600/10 px-4 py-3 text-sm font-semibold text-white hover:bg-arrow-600/20">
+            <span>⚡ Générer une séance automatiquement</span>
+            <span className="text-arrow-400">→</span>
+          </Link>
+
           <form action={createSession} className="mt-5 space-y-3 border-t border-night-700 pt-5">
             <h3 className="font-display text-sm font-semibold uppercase tracking-wider text-zinc-300">Nouvelle séance</h3>
             <input className="input" name="title" placeholder="Ex : Force bas du corps" required />

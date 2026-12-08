@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { Backdrop } from "@/components/Backdrop";
 import { MobileNav } from "@/components/MobileNav";
+import { OfflineSync } from "@/components/OfflineSync";
 import { Avatar } from "@/components/Avatar";
 import { Logo } from "@/components/Logo";
 import { RestTimer } from "@/components/RestTimer";
@@ -20,10 +21,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     n ? <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-arrow-600 px-1 text-[10px] font-bold">{n > 9 ? "9+" : n}</span> : null;
   return (
     <div className="relative min-h-screen">
-      <Suspense fallback={null}>
-        <Backdrop />
-      </Suspense>
-      <header className="sticky top-0 z-30 border-b border-white/5 bg-night-950/70 pt-[env(safe-area-inset-top)] backdrop-blur-xl">
+      <div className="print:hidden">
+        <Suspense fallback={null}>
+          <Backdrop />
+        </Suspense>
+      </div>
+      <header className="sticky top-0 z-30 print:hidden border-b border-white/5 bg-night-950/70 pt-[env(safe-area-inset-top)] backdrop-blur-xl">
         <div className="absolute inset-x-0 bottom-0 h-px" style={{ background: "linear-gradient(90deg, transparent, rgb(var(--a) / 0.7), rgb(var(--b) / 0.7), transparent)" }} />
         <div className="mx-auto max-w-7xl px-4">
           <div className="flex items-center justify-between py-3">
@@ -48,16 +51,22 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </div>
       </header>
       {!profile.onboarded_at && (
-        <div className="border-b border-arrow-600/40 bg-arrow-600/10">
+        <div className="border-b border-arrow-600/40 bg-arrow-600/10 print:hidden">
           <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm">
             <span>👋 Complète ton profil (photo, objectifs, santé) pour que ton coach adapte tes séances.</span>
             <Link href="/profil/questionnaire" className="btn-primary px-3 py-1.5 text-sm">Compléter (3 min)</Link>
           </div>
         </div>
       )}
-      <main className="mx-auto max-w-7xl px-4 pb-40 pt-6 md:pb-32 md:pt-8">{children}</main>
-      <RestTimer />
-      <MobileNav isAdmin={profile.role === "admin"} isStaff={profile.role !== "athlete"} />
+      <main className="mx-auto max-w-7xl px-4 pb-40 pt-6 md:pb-32 md:pt-8 print:p-0">
+        <p className="mb-4 hidden border-b border-zinc-300 pb-2 text-xs print:block">ARROW ATHLETICS · imprimé le {new Date().toLocaleDateString("fr-FR")}</p>
+        {children}
+      </main>
+      <div className="print:hidden">
+        <OfflineSync />
+        <RestTimer />
+        <MobileNav isAdmin={profile.role === "admin"} isStaff={profile.role !== "athlete"} />
+      </div>
     </div>
   );
 }

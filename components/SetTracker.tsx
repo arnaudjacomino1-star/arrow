@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
+import { clearLogs, queueLogs, readPending } from "@/lib/offline";
 import { saveSetLogs } from "@/app/(app)/seances/actions";
 import type { SetLog } from "@/lib/types";
 import { estimate1RMFromSet } from "@/lib/strength";
@@ -50,11 +51,40 @@ export function SetTracker({
   );
   const [pending, start] = useTransition();
   const [saved, setSaved] = useState(true);
+  const [offline, setOffline] = useState(false);
+
+  // Au chargement : reprendre les séries notées hors ligne et pas encore envoyées
+  useEffect(() => {
+    const local = readPending()[id];
+    if (local) {
+      setLogs(local.logs);
+      setOffline(true);
+    }
+    const onSent = () => {
+      if (!readPending()[id]) setOffline(false);
+    };
+    window.addEventListener("arrow-pending", onSent);
+    return () => window.removeEventListener("arrow-pending", onSent);
+  }, [id]);
 
   const persist = (next: SetLog[]) => {
     setSaved(false);
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      queueLogs(id, sessionId, next);
+      setOffline(true);
+      setSaved(true);
+      return;
+    }
     start(async () => {
-      await saveSetLogs(id, sessionId, next);
+      try {
+        await saveSetLogs(id, sessionId, next);
+        clearLogs(id);
+        setOffline(false);
+      } catch {
+        // pas de réseau (ou coupure) : on garde sur le téléphone, envoi automatique plus tard
+        queueLogs(id, sessionId, next);
+        setOffline(true);
+      }
       setSaved(true);
     });
   };
@@ -171,7 +201,7 @@ export function SetTracker({
         {best && prevBest && best > prevBest + 0.25 ? (
           <span className="rounded-full bg-amber-400/20 px-2 py-0.5 font-semibold text-amber-300">🏆 Record ! (+{Math.round((best - prevBest) * 2) / 2} kg)</span>
         ) : null}
-        <span className="ml-auto text-zinc-500">{pending ? "Enregistrement…" : saved ? "" : "Non enregistré"}</span>
+        <span className="ml-auto text-zinc-500">{pending ? "Enregistrement…" : offline ? "📴 Gardé sur le téléphone, envoi au retour du réseau" : saved ? "" : "Non enregistré"}</span>
       </div>
     </div>
   );

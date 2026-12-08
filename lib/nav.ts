@@ -5,10 +5,13 @@ export interface NavItem { href: string; label: string; icon: IconName; staff?: 
 export const NAV: NavItem[] = [
   { href: "/tableau-de-bord", label: "Accueil", icon: "home" },
   { href: "/athletes", label: "Athlètes", icon: "users", staff: true },
+  { href: "/calendrier", label: "Planning", icon: "grid", staff: true },
   { href: "/catalogue", label: "Catalogue", icon: "book" },
   { href: "/seances", label: "Séances", icon: "calendar" },
   { href: "/programmes", label: "Programmes", icon: "layers" },
   { href: "/records", label: "Records", icon: "trophy" },
+  { href: "/badges", label: "Badges", icon: "medal" },
+  { href: "/rapport", label: "Rapport", icon: "activity" },
   { href: "/forme", label: "Forme", icon: "heart" },
   { href: "/sports", label: "Sports", icon: "medal" },
   { href: "/nutrition", label: "Nutrition", icon: "apple" },

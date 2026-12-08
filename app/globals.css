@@ -110,3 +110,25 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .arrow-marquee { animation: none; }
 }
+
+
+/* ---------- Impression / export PDF ---------- */
+@media print {
+  @page { margin: 12mm; }
+  html, body { background: #fff !important; }
+  body * {
+    color: #111 !important;
+    text-shadow: none !important;
+    box-shadow: none !important;
+    background-image: none !important;
+    backdrop-filter: none !important;
+  }
+  .card, [class*="bg-white/"], [class*="bg-night"], [class*="bg-arrow"], [class*="bg-emerald"], [class*="bg-amber"], [class*="bg-violet"] {
+    background-color: #fff !important;
+    border-color: #d4d4d8 !important;
+  }
+  .card { break-inside: avoid; }
+  .btn-primary, .btn-ghost, button, details > summary { display: none !important; }
+  a { text-decoration: none !important; }
+  .h1::after { display: none; }
+}

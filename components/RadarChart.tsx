@@ -48,7 +48,7 @@ export function RadarChart({ labels, series, colors, valueLabels }: { labels: st
             s.values.map((v, i) => {
               if (v == null) return null;
               const [x, y] = pt(i, (v / 100) * R);
-              return <circle key={i} cx={x} cy={y} r={4} fill={colors?.[i] ?? s.color} stroke="#0b0b10" strokeWidth={1.5} />;
+              return <circle key={i} cx={x} cy={y} r={4} fill={k === 0 ? colors?.[i] ?? s.color : s.color} stroke="#0b0b10" strokeWidth={1.5} />;
             })}
         </g>
       ))}

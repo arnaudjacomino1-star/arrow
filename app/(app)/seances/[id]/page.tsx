@@ -1,3 +1,4 @@
+import { PrintButton } from "@/components/PrintButton";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ConfirmButton } from "@/components/ConfirmButton";
@@ -141,6 +142,7 @@ export default async function SeancePage({ params, searchParams }: { params: { i
           .filter(Boolean)
           .join(" · ")}
       >
+        <PrintButton label="🖨️ PDF" />
         <form action={duplicateSession} className="flex gap-2">
           <input type="hidden" name="id" value={s.id} />
           <input className="input w-40 border-white/30 bg-black/25" type="date" name="date" defaultValue={today()} />

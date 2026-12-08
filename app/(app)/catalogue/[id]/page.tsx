@@ -10,7 +10,7 @@ import { requireUser } from "@/lib/auth";
 import { levelInfo, muscleLabel, sportLabel } from "@/lib/constants";
 import type { Exercise } from "@/lib/types";
 import { embedUrl, isVideoFile } from "@/lib/utils";
-import { deleteExercise } from "../actions";
+import { deleteExercise, setExerciseVideo } from "../actions";
 
 function ListBlock({ title, items, tone = "violet", ordered = false }: { title: string; items: string[]; tone?: "violet" | "red" | "green"; ordered?: boolean }) {
   if (!items?.length) return null;
@@ -100,6 +100,29 @@ export default async function ExercisePage({ params }: { params: { id: string } 
           )}
           {ex.video_url && !embed && !isVideoFile(ex.video_url) && (
             <a href={ex.video_url} target="_blank" rel="noreferrer" className="btn-ghost">Voir la vidéo ↗</a>
+          )}
+          {!ex.video_url && (
+            <div className="card flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="card-title">🎬 Démonstration</h2>
+                <p className="text-sm text-zinc-400">Pas encore de vidéo pour cet exercice.</p>
+              </div>
+              <a
+                href={`https://www.youtube.com/results?search_query=${encodeURIComponent(`${ex.name} exercice technique`)}`}
+                target="_blank"
+                rel="noreferrer"
+                className="btn-ghost"
+              >
+                🔎 Chercher une démo sur YouTube ↗
+              </a>
+              {isStaff && (
+                <form action={setExerciseVideo} className="flex w-full gap-2">
+                  <input type="hidden" name="id" value={ex.id} />
+                  <input name="video_url" className="input" placeholder="Colle ici le lien YouTube ou Vimeo choisi" />
+                  <button className="btn-primary shrink-0">Ajouter</button>
+                </form>
+              )}
+            </div>
           )}
           <ListBlock title="Consignes" items={ex.instructions} ordered />
           <div className="grid gap-6 md:grid-cols-2">

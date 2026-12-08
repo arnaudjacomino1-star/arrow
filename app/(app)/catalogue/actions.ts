@@ -66,3 +66,17 @@ export async function deleteExercise(formData: FormData) {
   revalidatePath("/catalogue");
   redirect("/catalogue");
 }
+
+/** Ajoute / change rapidement la vidéo de démonstration d'un exercice (coach). */
+export async function setExerciseVideo(formData: FormData) {
+  const { supabase } = await requireStaff();
+  const id = String(formData.get("id"));
+  const back = String(formData.get("back") ?? `/catalogue/${id}`);
+  const url = String(formData.get("video_url") ?? "").trim();
+  if (url && !/^https?:\/\//.test(url)) redirect(`${back}${back.includes("?") ? "&" : "?"}erreur=${encodeURIComponent("Colle un lien complet (https://…).")}`);
+  const { error } = await supabase.from("exercises").update({ video_url: url || null }).eq("id", id);
+  if (error) throw new Error(error.message);
+  revalidatePath(`/catalogue/${id}`);
+  revalidatePath("/catalogue/videos");
+  redirect(back);
+}

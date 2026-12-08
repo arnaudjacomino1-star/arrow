@@ -1,3 +1,4 @@
+import { PrintButton } from "@/components/PrintButton";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ConfirmButton } from "@/components/ConfirmButton";
@@ -80,6 +81,7 @@ export default async function ProgrammePage({ params, searchParams }: { params: 
         <h1 className="h1">{title}</h1>
         <p className="text-zinc-400">{subtitle}</p>
         {description && <p className="mt-1 max-w-2xl text-sm text-zinc-300">{description}</p>}
+        <div className="mt-3"><PrintButton /></div>
       </div>
       {searchParams.ok && <p className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 p-3 text-sm text-emerald-300">✓ {searchParams.ok}</p>}
       {searchParams.erreur && <p className="rounded-lg border border-arrow-600/40 bg-arrow-600/10 p-3 text-sm text-arrow-400">{searchParams.erreur}</p>}

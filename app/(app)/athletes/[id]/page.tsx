@@ -1,3 +1,4 @@
+import { PrintButton } from "@/components/PrintButton";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AcwrCard } from "@/components/AcwrCard";
@@ -110,11 +111,16 @@ export default async function AthletePage({ params }: { params: { id: string } }
         </div>
         </div>
         <div className="flex flex-wrap gap-2">
+          <PrintButton label="🖨️ Fiche PDF" />
           <Link href={`/messages/${athlete.id}`} className="btn-ghost">💬 Message</Link>
           <Link href={`/videos?u=${athlete.id}`} className="btn-ghost">🎥 Vidéos</Link>
           <Link href={`/sports/tennis?u=${athlete.id}`} className="btn-ghost">🎾 Tennis</Link>
           <Link href={`/sports/hyrox?u=${athlete.id}`} className="btn-ghost">🏃 Hyrox</Link>
           <Link href={`/records/profil?u=${athlete.id}`} className="btn-ghost">🕸️ Profil athlétique</Link>
+          <Link href={`/rapport?u=${athlete.id}`} className="btn-ghost">📊 Rapport hebdo</Link>
+          <Link href={`/badges?u=${athlete.id}`} className="btn-ghost">🏅 Badges</Link>
+          <Link href={`/records/batterie?u=${athlete.id}`} className="btn-ghost">📋 Batterie de tests</Link>
+          <Link href={`/seances/generer?for=${athlete.id}`} className="btn-ghost">⚡ Générer une séance</Link>
         </div>
         <form action={removeAthlete}>
           <input type="hidden" name="athlete_id" value={athlete.id} />
