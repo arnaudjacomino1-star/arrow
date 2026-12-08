@@ -2,9 +2,13 @@ import Link from "next/link";
 import { Avatar } from "@/components/Avatar";
 import { requireUser } from "@/lib/auth";
 import { myContacts } from "@/lib/contacts";
+import { myPeople } from "@/lib/people";
+import { TemplateChips } from "@/components/TemplateChips";
+import { sendGroupMessage } from "./actions";
 
-export default async function MessagesPage() {
-  const { supabase, user } = await requireUser();
+export default async function MessagesPage({ searchParams }: { searchParams: { ok?: string; erreur?: string } }) {
+  const { supabase, user, isStaff } = await requireUser();
+  const { athletes, groups } = await myPeople(supabase, user.id, isStaff);
   const contacts = await myContacts(supabase, user.id);
   const { data } = await supabase
     .from("messages")
@@ -23,6 +27,29 @@ export default async function MessagesPage() {
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <h1 className="h1">Messages</h1>
+      {searchParams.ok && <p className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 p-3 text-sm text-emerald-300">✓ {searchParams.ok}</p>}
+      {searchParams.erreur && <p className="rounded-lg border border-arrow-600/40 bg-arrow-600/10 p-3 text-sm text-arrow-400">{searchParams.erreur}</p>}
+      {isStaff && athletes.length > 0 && (
+        <details className="card">
+          <summary className="cursor-pointer font-semibold text-white">📣 Message à un groupe</summary>
+          <form action={sendGroupMessage} className="mt-3 space-y-3">
+            <div className="flex flex-wrap gap-2">
+              <label className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-sm has-[:checked]:border-arrow-500">
+                <input type="checkbox" name="all" className="accent-arrow-500" /> Tous mes athlètes ({athletes.length})
+              </label>
+              {groups.map((g) => (
+                <label key={g.id} className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-sm has-[:checked]:border-arrow-500">
+                  <input type="checkbox" name="group_id" value={g.id} className="accent-arrow-500" /> {g.name}
+                </label>
+              ))}
+            </div>
+            <TemplateChips target="group-body" staff />
+            <textarea id="group-body" name="body" className="input min-h-[90px]" placeholder="Ton message… ({prenom} sera remplacé par le prénom de chacun)" required />
+            <button className="btn-primary">Envoyer à tous</button>
+            <p className="text-xs text-zinc-500">Chaque athlète reçoit le message dans sa conversation avec toi (et une notification).</p>
+          </form>
+        </details>
+      )}
       {rows.length === 0 ? (
         <p className="card text-sm text-zinc-400">
           La messagerie relie un coach et ses athlètes. Rejoins un coach avec son code dans <Link href="/profil" className="text-arrow-400">Profil</Link>

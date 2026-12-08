@@ -58,6 +58,7 @@ export default async function AthletesPage({ searchParams }: { searchParams: { o
           <h1 className="h1">Mes athlètes</h1>
           <p className="mt-1 text-sm text-zinc-400">
             {athletes.length} athlète{athletes.length > 1 ? "s" : ""} suivi{athletes.length > 1 ? "s" : ""} ·{" "}
+            <Link href="/athletes/alertes" className="text-arrow-400 hover:underline">🚨 Alertes du jour</Link> ·{" "}
             <Link href="/athletes/stats" className="text-arrow-400 hover:underline">📊 Stats de l&apos;équipe</Link> ·{" "}
             <Link href="/club" className="text-arrow-400 hover:underline">🏟️ Mon club</Link> ·{" "}
             <Link href="/programmes" className="text-arrow-400 hover:underline">📚 Programmes</Link>

@@ -2,7 +2,7 @@ import { PushToggle } from "@/components/PushToggle";
 import { requireUser } from "@/lib/auth";
 import { clearRead, markAllRead } from "./actions";
 
-const ICON: Record<string, string> = { rappel: "⏰", seance: "📅", retour: "💬", note: "📝", forme: "⚠️", message: "✉️", video: "🎥", rapport: "📊" };
+const ICON: Record<string, string> = { rappel: "⏰", seance: "📅", retour: "💬", note: "📝", forme: "⚠️", message: "✉️", video: "🎥", rapport: "📊", objectif: "🎯", alerte: "🚨" };
 
 export default async function NotificationsPage() {
   const { supabase, user } = await requireUser();

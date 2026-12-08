@@ -1,4 +1,7 @@
 import { badgeStats, computeBadges } from "@/lib/badges";
+import { coachAlerts } from "@/lib/alerts";
+import { InstallPrompt } from "@/components/InstallPrompt";
+import { myPeople } from "@/lib/people";
 import Link from "next/link";
 import { AutoSync } from "@/components/AutoSync";
 import { Icon } from "@/components/Icon";
@@ -64,6 +67,9 @@ export default async function DashboardPage() {
   const well = (wl ?? null) as Wellness | null;
   const wScore = wellnessScore(well);
   const bst = await badgeStats(supabase, user.id);
+  const alertList = isStaff ? await coachAlerts(supabase, (await myPeople(supabase, user.id, true)).athletes) : [];
+  const urgentN = alertList.filter((a) => a.level === 2).length;
+  const watchN = alertList.filter((a) => a.level === 1).length;
   const allBadges = computeBadges(bst);
   const earnedBadges = allBadges.filter((b) => b.earned);
   const nextBadge = allBadges.filter((b) => !b.earned).sort((a, b) => b.current / b.target - a.current / a.target)[0];
@@ -72,6 +78,16 @@ export default async function DashboardPage() {
   return (
     <div className="space-y-8">
       <AutoSync />
+      <InstallPrompt />
+      {isStaff && (urgentN > 0 || watchN > 0) && (
+        <Link href="/athletes/alertes" className={`card flex items-center justify-between gap-3 transition hover:border-arrow-500 ${urgentN ? "border-red-500/50" : "border-amber-500/50"}`}>
+          <span>
+            <span className="block font-semibold text-white">🚨 {urgentN ? `${urgentN} athlète${urgentN > 1 ? "s" : ""} à voir en urgence` : ""}{urgentN && watchN ? " · " : ""}{watchN ? `${watchN} à surveiller` : ""}</span>
+            <span className="text-xs text-zinc-400">Forme, douleurs, charge, séances manquées</span>
+          </span>
+          <span className="text-arrow-400">→</span>
+        </Link>
+      )}
       <div>
         <p className="font-display text-sm font-semibold uppercase tracking-[0.25em] text-arrow-400">
           {formatDate(t, { weekday: "long", day: "numeric", month: "long" })}

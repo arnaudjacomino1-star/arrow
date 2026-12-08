@@ -6,9 +6,10 @@ import { LiveForm } from "@/components/LiveForm";
 import { requireUser } from "@/lib/auth";
 import { myContacts } from "@/lib/contacts";
 import { sendMessage } from "../actions";
+import { TemplateChips } from "@/components/TemplateChips";
 
 export default async function ConversationPage({ params }: { params: { id: string } }) {
-  const { supabase, user } = await requireUser();
+  const { supabase, user, isStaff } = await requireUser();
   const contact = (await myContacts(supabase, user.id)).find((c) => c.id === params.id);
   if (!contact) notFound();
   const { data } = await supabase
@@ -56,11 +57,14 @@ export default async function ConversationPage({ params }: { params: { id: strin
           );
         })}
       </div>
-      <LiveForm action={sendMessage} className="sticky bottom-3 flex gap-2">
-        <input type="hidden" name="to" value={contact.id} />
-        <textarea className="input min-h-[46px] flex-1" name="body" placeholder="Écrire un message…" required />
-        <button className="btn-primary self-end">Envoyer</button>
-      </LiveForm>
+      <div className="sticky bottom-3 space-y-2">
+        <TemplateChips target="msg-body" staff={isStaff} />
+        <LiveForm action={sendMessage} className="flex gap-2">
+          <input type="hidden" name="to" value={contact.id} />
+          <textarea id="msg-body" className="input min-h-[46px] flex-1" name="body" placeholder="Écrire un message…" required />
+          <button className="btn-primary self-end">Envoyer</button>
+        </LiveForm>
+      </div>
     </div>
   );
 }

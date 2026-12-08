@@ -6,6 +6,7 @@ import { requireUser } from "@/lib/auth";
 import type { SetLog } from "@/lib/types";
 import { num, str, today } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/server";
+import { applyAutoProgression } from "@/lib/autoprogress";
 
 /** "12" (minutes) ou "12:30" → secondes. */
 function minToSec(v: FormDataEntryValue | null): number | null {
@@ -99,6 +100,7 @@ export async function createSession(formData: FormData) {
 export async function updateSession(formData: FormData) {
   const { supabase } = await requireUser();
   const id = String(formData.get("id"));
+  const { data: before } = await supabase.from("workout_sessions").select("status").eq("id", id).single();
   const { error } = await supabase
     .from("workout_sessions")
     .update({
@@ -112,6 +114,15 @@ export async function updateSession(formData: FormData) {
     })
     .eq("id", id);
   if (error) throw new Error(error.message);
+  // Séance qui vient de passer en « faite » : progression automatique des charges
+  if (before?.status !== "faite" && formData.get("status") === "faite") {
+    const ups = await applyAutoProgression(supabase, id);
+    if (ups.length) {
+      const note = `↗ Progression auto pour la prochaine séance : ${ups.join(", ")}`;
+      const cur = str(formData.get("notes"));
+      await supabase.from("workout_sessions").update({ notes: cur ? `${cur}\n${note}` : note }).eq("id", id);
+    }
+  }
   revalidatePath(`/seances/${id}`);
   revalidatePath("/seances");
 }
@@ -316,4 +327,43 @@ export async function sendSessionTo(formData: FormData) {
   }
   revalidatePath("/athletes");
   redirect(`/seances/${id}?envoye=${sent}`);
+}
+
+/** Allège une séance prévue : moins de séries et intensité plus basse. */
+export async function lightenSession(formData: FormData) {
+  const { supabase } = await requireUser();
+  const id = String(formData.get("id"));
+  const strong = formData.get("level") === "fort";
+  const reason = str(formData.get("reason")) ?? "forme du jour";
+  const k = strong ? 0.5 : 0.67;
+  const kgK = strong ? 0.85 : 0.9;
+  const round25 = (v: number) => Math.round(v / 2.5) * 2.5;
+  const { data: exs } = await supabase.from("session_exercises").select("id, sets, load, intensity_type, intensity_value").eq("session_id", id);
+  for (const e of (exs ?? []) as { id: string; sets: number | null; load: string | null; intensity_type: string | null; intensity_value: number | null }[]) {
+    const upd: Record<string, unknown> = {};
+    if (e.sets && e.sets > 1) upd.sets = Math.max(1, Math.round(e.sets * k));
+    const v = e.intensity_value != null ? Number(e.intensity_value) : null;
+    if (v != null) {
+      if (e.intensity_type === "rpe") upd.intensity_value = Math.max(5, v - (strong ? 2 : 1));
+      else if (e.intensity_type === "rir") upd.intensity_value = v + (strong ? 2 : 1);
+      else if (e.intensity_type === "pct") upd.intensity_value = Math.max(40, v - (strong ? 15 : 10));
+      else if (e.intensity_type === "kg") upd.intensity_value = round25(v * kgK);
+      else if (e.intensity_type === "vma") upd.intensity_value = Math.max(60, v - (strong ? 10 : 5));
+    }
+    const m = e.load?.match(/^(\d+(?:[.,]\d+)?)\s*kg/i);
+    if (m) upd.load = `${String(round25(Number(m[1].replace(",", ".")) * kgK)).replace(".", ",")} kg`;
+    if (Object.keys(upd).length) await supabase.from("session_exercises").update(upd).eq("id", e.id);
+  }
+  const { data: bl } = await supabase.from("session_blocks").select("id, rounds, duration_sec").eq("session_id", id);
+  for (const b of (bl ?? []) as { id: string; rounds: number | null; duration_sec: number | null }[]) {
+    const upd: Record<string, unknown> = {};
+    if (b.rounds && b.rounds > 1) upd.rounds = Math.max(1, Math.round(b.rounds * k));
+    if (b.duration_sec) upd.duration_sec = Math.round((b.duration_sec * (strong ? 0.6 : 0.75)) / 60) * 60;
+    if (Object.keys(upd).length) await supabase.from("session_blocks").update(upd).eq("id", b.id);
+  }
+  const { data: s } = await supabase.from("workout_sessions").select("notes").eq("id", id).single();
+  const tag = `[Allégée ${strong ? "−50 %" : "−33 %"} : ${reason}]`;
+  await supabase.from("workout_sessions").update({ notes: s?.notes ? `${tag}\n${s.notes}` : tag }).eq("id", id);
+  revalidatePath(`/seances/${id}`);
+  redirect(`/seances/${id}?allegee=1`);
 }

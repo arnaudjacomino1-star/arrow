@@ -118,6 +118,7 @@ export default async function AthletePage({ params }: { params: { id: string } }
           <Link href={`/sports/hyrox?u=${athlete.id}`} className="btn-ghost">🏃 Hyrox</Link>
           <Link href={`/records/profil?u=${athlete.id}`} className="btn-ghost">🕸️ Profil athlétique</Link>
           <Link href={`/rapport?u=${athlete.id}`} className="btn-ghost">📊 Rapport hebdo</Link>
+          <Link href={`/objectifs?u=${athlete.id}`} className="btn-ghost">🎯 Objectifs</Link>
           <Link href={`/badges?u=${athlete.id}`} className="btn-ghost">🏅 Badges</Link>
           <Link href={`/records/batterie?u=${athlete.id}`} className="btn-ghost">📋 Batterie de tests</Link>
           <Link href={`/seances/generer?for=${athlete.id}`} className="btn-ghost">⚡ Générer une séance</Link>

@@ -30,7 +30,15 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="fr" className={`${display.variable} ${body.variable}`}>
+    <html lang="fr" className={`${display.variable} ${body.variable}`} suppressHydrationWarning>
+      <head>
+        {/* Réglages d'affichage (thème, taille du texte) appliqués avant l'affichage pour éviter un flash */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try{var t=localStorage.getItem("arrow-theme")||"dark",s=localStorage.getItem("arrow-size")||"md",h=document.documentElement;if(t==="light"||(t==="auto"&&matchMedia("(prefers-color-scheme: light)").matches))h.classList.add("theme-light");if(s==="lg")h.classList.add("ui-text-lg");if(s==="xl")h.classList.add("ui-text-xl")}catch(e){}`,
+          }}
+        />
+      </head>
       <body className="font-sans">{children}</body>
     </html>
   );

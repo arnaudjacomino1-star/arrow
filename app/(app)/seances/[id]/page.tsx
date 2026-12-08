@@ -18,10 +18,12 @@ import {
   deleteSession,
   sendSessionTo,
   duplicateSession,
+  lightenSession,
   updateSession,
 } from "../actions";
+import { readinessOf } from "@/lib/readiness";
 
-export default async function SeancePage({ params, searchParams }: { params: { id: string }; searchParams: { envoye?: string; modele?: string } }) {
+export default async function SeancePage({ params, searchParams }: { params: { id: string }; searchParams: { envoye?: string; modele?: string; allegee?: string } }) {
   const { supabase, user, isStaff } = await requireUser();
   const { data } = await supabase.from("workout_sessions").select("*").eq("id", params.id).maybeSingle();
   if (!data) notFound();
@@ -82,6 +84,9 @@ export default async function SeancePage({ params, searchParams }: { params: { i
     }
   }
   const isMine = s.user_id === user.id;
+  // Disponibilité du jour (séance prévue aujourd'hui ou demain, pas encore allégée)
+  const soon = s.status === "prevue" && s.date >= today() && s.date <= addDays(today(), 1);
+  const ready = soon && !(s.notes ?? "").startsWith("[Allégée") ? await readinessOf(supabase, s.user_id, today()) : null;
 
   // Retours + noms des personnes concernées
   const { data: cm } = await supabase.from("session_comments").select("*").eq("session_id", s.id).order("created_at");
@@ -117,6 +122,37 @@ export default async function SeancePage({ params, searchParams }: { params: { i
         <p className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 p-3 text-sm text-emerald-300">
           ✓ Modèle enregistré. Retrouve-le dans <Link href="/programmes" className="underline">Programmes</Link>.
         </p>
+      )}
+      {searchParams.allegee && (
+        <p className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 p-3 text-sm text-emerald-300">✓ Séance allégée : moins de séries et intensité plus basse. Tu peux encore ajuster chaque exercice.</p>
+      )}
+      {ready && ready.level !== "ok" && (
+        <div className={`card ${ready.level === "fort" ? "border-red-500/50" : "border-amber-500/50"}`}>
+          <h2 className="card-title">{ready.level === "fort" ? "🛑 Grosse fatigue détectée" : "⚠️ Forme un peu juste aujourd'hui"}</h2>
+          <p className="mt-1 text-sm text-zinc-300">Raisons : {ready.reasons.join(" · ")}.</p>
+          <p className="mt-1 text-sm text-zinc-400">
+            {ready.level === "fort"
+              ? "Conseil : alléger fortement (moitié des séries, intensité nettement plus basse), ou remplacer par de la mobilité."
+              : "Conseil : alléger d'un tiers (une série de moins et RPE −1)."}
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <form action={lightenSession}>
+              <input type="hidden" name="id" value={s.id} />
+              <input type="hidden" name="level" value={ready.level} />
+              <input type="hidden" name="reason" value={ready.reasons.join(", ")} />
+              <button className="btn-primary">{ready.level === "fort" ? "Alléger de 50 %" : "Alléger de 33 %"}</button>
+            </form>
+            {ready.level === "fort" && (
+              <form action={lightenSession}>
+                <input type="hidden" name="id" value={s.id} />
+                <input type="hidden" name="level" value="leger" />
+                <input type="hidden" name="reason" value={ready.reasons.join(", ")} />
+                <button className="btn-ghost">Seulement −33 %</button>
+              </form>
+            )}
+            <Link href={`/seances/generer?go=1&goal=mobilite&duration=30&date=${s.date}${s.user_id !== user.id ? `&for=${s.user_id}` : ""}`} className="btn-ghost">🧘 Séance mobilité à la place</Link>
+          </div>
+        </div>
       )}
       {searchParams.envoye && (
         <p className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 p-3 text-sm text-emerald-300">

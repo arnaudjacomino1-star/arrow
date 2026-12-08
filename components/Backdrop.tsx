@@ -119,7 +119,7 @@ function MotifSvg({ motif }: { motif: Motif }) {
 /** Le décor seul (halos + motif), aux couleurs des variables --a / --b. */
 export function DecorLayer({ motif }: { motif: Motif }) {
   return (
-    <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-night-950">
+    <div aria-hidden data-backdrop className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-night-950">
       <div className="arrow-blob absolute -right-40 -top-48 h-[38rem] w-[38rem] rounded-full opacity-[0.28] blur-3xl" style={{ background: "rgb(var(--a))" }} />
       <div className="arrow-blob-2 absolute -bottom-56 -left-40 h-[34rem] w-[34rem] rounded-full opacity-[0.22] blur-3xl" style={{ background: "rgb(var(--b))" }} />
       <div className="absolute inset-0 opacity-[0.08] [mask-image:radial-gradient(ellipse_at_top_right,black_20%,transparent_75%)]" style={{ color: "rgb(var(--a))" }}>

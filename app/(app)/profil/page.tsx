@@ -4,6 +4,8 @@ import { requireUser } from "@/lib/auth";
 import { ATTENDANCE_STATUS, sportLabel } from "@/lib/constants";
 import { Avatar } from "@/components/Avatar";
 import { PushToggle } from "@/components/PushToggle";
+import { DisplaySettings } from "@/components/DisplaySettings";
+import { InstallPrompt } from "@/components/InstallPrompt";
 import { AvatarUpload } from "@/components/AvatarUpload";
 import { levelLabel, profileCompletion, qaapAlerts } from "@/lib/health";
 import { ageFrom } from "@/lib/nutrition";
@@ -171,8 +173,14 @@ export default async function ProfilPage({ searchParams }: { searchParams: { ok?
         <PushToggle />
       </div>
 
+      <div className="card space-y-3">
+        <h2 className="card-title">🎨 Affichage</h2>
+        <DisplaySettings />
+      </div>
+
       <details className="card">
         <summary className="cursor-pointer font-display font-semibold uppercase tracking-wide text-violet-400">📱 Installer Arrow sur ton téléphone</summary>
+        <div className="mt-3"><InstallPrompt always /></div>
         <div className="mt-3 grid gap-4 text-sm text-zinc-300 sm:grid-cols-2">
           <div>
             <p className="mb-1 font-semibold">iPhone (Safari)</p>
