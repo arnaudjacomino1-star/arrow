@@ -33,6 +33,7 @@ export const SECTIONS: [string, SectionTheme][] = [
   ["/seances", T("seances", "Séances", "Planifie, coche, progresse", "calendar", "#ef4444", "#f97316", "stripes")],
   ["/programmes", T("programmes", "Programmes", "Des cycles complets, prêts à lancer", "layers", "#6366f1", "#a855f7", "steps")],
   ["/records", T("records", "Records", "Chaque kilo et chaque seconde gagnés", "trophy", "#f59e0b", "#ef4444", "rays")],
+  ["/amis", T("amis", "Amis", "Leurs records, ta motivation", "users", "#f97316", "#ec4899", "stars")],
   ["/objectifs", T("objectifs", "Objectifs", "Vise, mesure, atteins", "flag", "#22c55e", "#f59e0b", "rays")],
   ["/badges", T("badges", "Badges", "Chaque séance compte", "medal", "#f59e0b", "#a855f7", "rays")],
   ["/rapport", T("rapport", "Rapport hebdo", "Ta semaine en un coup d'œil", "activity", "#38bdf8", "#22c55e", "stripes")],

@@ -1,6 +1,8 @@
 import { badgeStats, computeBadges } from "@/lib/badges";
 import { coachAlerts } from "@/lib/alerts";
 import { InstallPrompt } from "@/components/InstallPrompt";
+import { ActivityFeed, FeedEmpty } from "@/components/ActivityFeed";
+import { loadFeed, timeAgo } from "@/lib/feed";
 import { myPeople } from "@/lib/people";
 import Link from "next/link";
 import { AutoSync } from "@/components/AutoSync";
@@ -73,6 +75,15 @@ export default async function DashboardPage() {
   const allBadges = computeBadges(bst);
   const earnedBadges = allBadges.filter((b) => b.earned);
   const nextBadge = allBadges.filter((b) => !b.earned).sort((a, b) => b.current / b.target - a.current / a.target)[0];
+  // Records et fil des amis
+  const [feedAll, myPRs, goalRes] = await Promise.all([
+    loadFeed(supabase, user.id, { limit: 30 }),
+    loadFeed(supabase, user.id, { limit: 6, onlyPR: true, userId: user.id }),
+    supabase.from("goals").select("title, deadline").eq("user_id", user.id).is("achieved_at", null).order("deadline", { ascending: true, nullsFirst: false }).limit(1),
+  ]);
+  const friendsFeed = feedAll.filter((a) => a.user_id !== user.id).slice(0, 8);
+  const monthPRs = myPRs.filter((a) => Date.parse(a.created_at) > Date.now() - 30 * 86400000).length;
+  const nextGoal = (goalRes.data?.[0] ?? null) as { title: string; deadline: string | null } | null;
   const charge = acwr((s60 ?? []) as { date: string; status: string; rpe: number | null; duration_min: number | null }[], t);
 
   return (
@@ -88,11 +99,64 @@ export default async function DashboardPage() {
           <span className="text-arrow-400">→</span>
         </Link>
       )}
-      <div>
-        <p className="font-display text-sm font-semibold uppercase tracking-[0.25em] text-arrow-400">
+      {/* Bandeau d'accueil */}
+      <div className="relative overflow-hidden rounded-3xl p-6 shadow-2xl md:p-8" style={{ background: "linear-gradient(120deg, rgb(var(--a)), rgb(var(--b)))" }}>
+        <div className="pointer-events-none absolute -right-10 -top-10 h-56 w-56 rounded-full bg-white/10 blur-2xl" />
+        <p className="relative font-display text-sm font-semibold uppercase tracking-[0.25em] text-white/80">
           {formatDate(t, { weekday: "long", day: "numeric", month: "long" })}
         </p>
-        <h1 className="h1">Salut {firstName} 👊</h1>
+        <h1 className="relative font-display text-4xl font-bold uppercase tracking-wide text-white drop-shadow md:text-5xl">Salut {firstName} 👊</h1>
+        <div className="relative mt-4 flex flex-wrap gap-2">
+          <Link href="/badges" className="rounded-full bg-black/25 px-3 py-1.5 text-sm font-semibold text-white backdrop-blur hover:bg-black/35">
+            🔥 {bst.weekStreak} semaine{bst.weekStreak > 1 ? "s" : ""} d&apos;affilée
+          </Link>
+          <Link href="/records" className="rounded-full bg-black/25 px-3 py-1.5 text-sm font-semibold text-white backdrop-blur hover:bg-black/35">
+            🏆 {monthPRs} record{monthPRs > 1 ? "s" : ""} ce mois-ci
+          </Link>
+          {nextGoal && (
+            <Link href="/objectifs" className="rounded-full bg-black/25 px-3 py-1.5 text-sm font-semibold text-white backdrop-blur hover:bg-black/35">
+              🎯 {nextGoal.title}
+            </Link>
+          )}
+          <Link href="/amis" className="rounded-full bg-black/25 px-3 py-1.5 text-sm font-semibold text-white backdrop-blur hover:bg-black/35">
+            👥 {friendsFeed.length ? `${friendsFeed.length} nouveauté${friendsFeed.length > 1 ? "s" : ""} chez tes potes` : "Ajouter des amis"}
+          </Link>
+        </div>
+      </div>
+
+      {/* Records et fil des potes */}
+      <div className="grid gap-6 lg:grid-cols-[1fr_1.3fr]">
+        <div className="card">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="card-title">🏆 Mes derniers records</h2>
+            <Link href="/records" className="text-xs text-arrow-400 hover:underline">Tout voir →</Link>
+          </div>
+          {myPRs.length === 0 ? (
+            <p className="mt-3 text-sm text-zinc-400">Pas encore de record battu. Coche tes séries en séance ou ajoute un test dans Records : dès que tu fais mieux, ça s&apos;affiche ici.</p>
+          ) : (
+            <ul className="mt-3 space-y-2">
+              {myPRs.map((a) => (
+                <li key={a.id} className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2">
+                  <span className="text-2xl">{a.icon}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold text-white">{a.title.replace(/^Record battu : |^Nouveau record sur /, "")}</span>
+                    <span className="block truncate text-xs text-zinc-400">{a.detail}</span>
+                  </span>
+                  <span className="shrink-0 text-[11px] text-zinc-500">{timeAgo(a.created_at)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+        <div className="card">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="card-title">🔥 Chez tes potes</h2>
+            <Link href="/amis" className="text-xs text-arrow-400 hover:underline">Amis et classement →</Link>
+          </div>
+          <div className="mt-3">
+            <ActivityFeed items={friendsFeed} me={user.id} empty={<FeedEmpty />} />
+          </div>
+        </div>
       </div>
 
       {!well ? (

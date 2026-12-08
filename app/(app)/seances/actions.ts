@@ -7,6 +7,7 @@ import type { SetLog } from "@/lib/types";
 import { num, str, today } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/server";
 import { applyAutoProgression } from "@/lib/autoprogress";
+import { bestE1rm } from "@/lib/progression";
 
 /** "12" (minutes) ou "12:30" → secondes. */
 function minToSec(v: FormDataEntryValue | null): number | null {
@@ -218,7 +219,41 @@ export async function saveSetLogs(id: string, sessionId: string, logs: SetLog[])
   const done = clean.length > 0 && clean.every((l) => l.done);
   const { error } = await supabase.from("session_exercises").update({ set_logs: clean, done }).eq("id", id);
   if (error) throw new Error(error.message);
+  await maybeE1rmPR(supabase, id, clean).catch(() => {});
   revalidatePath(`/seances/${sessionId}`);
+}
+
+/** Si une série cochée bat le meilleur 1RM estimé de l'exercice → PR dans le fil des amis. */
+async function maybeE1rmPR(supabase: ReturnType<typeof createClient>, seId: string, logs: SetLog[]) {
+  const now = bestE1rm(logs);
+  if (!now || now < 20) return;
+  const { data: se } = await supabase
+    .from("session_exercises")
+    .select("exercise_id, exercises(name), workout_sessions!inner(user_id, sport, date)")
+    .eq("id", seId)
+    .single();
+  const row = se as unknown as { exercise_id: string | null; exercises: { name: string } | null; workout_sessions: { user_id: string; sport: string | null; date: string } } | null;
+  if (!row?.exercise_id || !row.exercises) return;
+  const { user_id: uid, sport } = row.workout_sessions;
+  const { data: me } = await supabase.auth.getUser();
+  if (me.user?.id !== uid) return; // seulement quand c'est l'athlète lui-même qui coche
+  const { data: prof } = await supabase.from("profiles").select("share_prs").eq("id", uid).single();
+  if (prof && prof.share_prs === false) return;
+  const { data: hist } = await supabase
+    .from("session_exercises")
+    .select("set_logs, workout_sessions!inner(user_id)")
+    .eq("exercise_id", row.exercise_id)
+    .eq("workout_sessions.user_id", uid)
+    .neq("id", seId);
+  const prev = ((hist ?? []) as { set_logs: SetLog[] | null }[]).map((h) => bestE1rm(h.set_logs)).filter((v): v is number => v != null);
+  if (!prev.length) return; // première fois : pas encore un « record battu »
+  const before = Math.max(...prev);
+  if (now <= before + 0.5) return;
+  const value = Math.round(now * 2) / 2;
+  await supabase.from("activities").upsert(
+    { user_id: uid, kind: "pr_e1rm", sport, label: row.exercises.name, value, prev: Math.round(before * 2) / 2, ref_id: `e1rm:${seId}` },
+    { onConflict: "ref_id" }
+  );
 }
 
 export async function removeSessionExercise(formData: FormData) {

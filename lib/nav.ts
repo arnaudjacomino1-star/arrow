@@ -10,6 +10,7 @@ export const NAV: NavItem[] = [
   { href: "/seances", label: "Séances", icon: "calendar" },
   { href: "/programmes", label: "Programmes", icon: "layers" },
   { href: "/records", label: "Records", icon: "trophy" },
+  { href: "/amis", label: "Amis", icon: "users" },
   { href: "/objectifs", label: "Objectifs", icon: "flag" },
   { href: "/badges", label: "Badges", icon: "medal" },
   { href: "/rapport", label: "Rapport", icon: "activity" },
