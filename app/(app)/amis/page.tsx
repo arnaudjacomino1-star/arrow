@@ -71,7 +71,7 @@ export default async function AmisPage({ searchParams }: { searchParams: { ok?: 
                 {requests.map((p) => (
                   <li key={p.id} className={row}>
                     <Avatar url={p.avatar_url} name={p.full_name} size={36} />
-                    <span className="flex-1 font-semibold text-white">{p.full_name}</span>
+                    <Link href={`/amis/${p.id}`} className="flex-1 font-semibold text-white hover:underline">{p.full_name}</Link>
                     <form action={answerFollow}><input type="hidden" name="id" value={p.id} /><input type="hidden" name="accept" value="1" /><button className="btn-primary px-3 py-1.5 text-sm">Accepter</button></form>
                     <form action={answerFollow}><input type="hidden" name="id" value={p.id} /><button className="btn-ghost px-3 py-1.5 text-sm">Refuser</button></form>
                   </li>
@@ -90,7 +90,7 @@ export default async function AmisPage({ searchParams }: { searchParams: { ok?: 
                   <li key={p.id} className={row}>
                     <Avatar url={p.avatar_url} name={p.full_name} size={36} />
                     <span className="flex-1">
-                      <span className="block font-semibold text-white">{p.full_name}</span>
+                      <Link href={`/amis/${p.id}`} className="block font-semibold text-white hover:underline">{p.full_name}</Link>
                       {p.status === "pending" && <span className="text-xs text-amber-300">En attente d&apos;acceptation</span>}
                     </span>
                     <form action={unfollow}><input type="hidden" name="id" value={p.id} /><button className="text-xs text-zinc-500 hover:text-arrow-400">{p.status === "pending" ? "Annuler" : "Ne plus suivre"}</button></form>
@@ -109,7 +109,7 @@ export default async function AmisPage({ searchParams }: { searchParams: { ok?: 
                 {followers.map((p) => (
                   <li key={p.id} className={row}>
                     <Avatar url={p.avatar_url} name={p.full_name} size={36} />
-                    <span className="flex-1 font-semibold text-white">{p.full_name}</span>
+                    <Link href={`/amis/${p.id}`} className="flex-1 font-semibold text-white hover:underline">{p.full_name}</Link>
                     <form action={unfollow}><input type="hidden" name="id" value={p.id} /><input type="hidden" name="side" value="follower" /><button className="text-xs text-zinc-500 hover:text-arrow-400">Retirer</button></form>
                   </li>
                 ))}
@@ -125,7 +125,7 @@ export default async function AmisPage({ searchParams }: { searchParams: { ok?: 
                 {suggestions.map((p) => (
                   <li key={p.id} className={row}>
                     <Avatar url={p.avatar_url} name={p.full_name} size={36} />
-                    <span className="flex-1 font-semibold text-white">{p.full_name}</span>
+                    <Link href={`/amis/${p.id}`} className="flex-1 font-semibold text-white hover:underline">{p.full_name}</Link>
                     <form action={followUser}><input type="hidden" name="id" value={p.id} /><button className="btn-ghost px-3 py-1.5 text-sm">+ Suivre</button></form>
                   </li>
                 ))}
@@ -165,7 +165,7 @@ export default async function AmisPage({ searchParams }: { searchParams: { ok?: 
                   <li key={b.user_id} className={`flex items-center gap-3 rounded-xl px-2 py-1.5 ${b.user_id === user.id ? "bg-arrow-600/15" : ""}`}>
                     <span className="w-6 text-center font-display text-lg font-bold text-zinc-400">{["🥇", "🥈", "🥉"][i] ?? i + 1}</span>
                     <Avatar url={b.avatar_url} name={b.full_name} size={30} />
-                    <span className="flex-1 text-sm text-white">{b.user_id === user.id ? "Toi" : b.full_name}</span>
+                    {b.user_id === user.id ? <span className="flex-1 text-sm text-white">Toi</span> : <Link href={`/amis/${b.user_id}`} className="flex-1 text-sm text-white hover:underline">{b.full_name}</Link>}
                     <span className="font-semibold text-white">{formatTestValue(test, Number(b.best))}</span>
                   </li>
                 ))}

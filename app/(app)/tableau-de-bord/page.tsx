@@ -2,6 +2,7 @@ import { badgeStats, computeBadges } from "@/lib/badges";
 import { coachAlerts } from "@/lib/alerts";
 import { InstallPrompt } from "@/components/InstallPrompt";
 import { ActivityFeed, FeedEmpty } from "@/components/ActivityFeed";
+import { SharePR } from "@/components/SharePR";
 import { loadFeed, timeAgo } from "@/lib/feed";
 import { myPeople } from "@/lib/people";
 import Link from "next/link";
@@ -142,7 +143,10 @@ export default async function DashboardPage() {
                     <span className="block truncate font-semibold text-white">{a.title.replace(/^Record battu : |^Nouveau record sur /, "")}</span>
                     <span className="block truncate text-xs text-zinc-400">{a.detail}</span>
                   </span>
-                  <span className="shrink-0 text-[11px] text-zinc-500">{timeAgo(a.created_at)}</span>
+                  <span className="flex shrink-0 flex-col items-end gap-1">
+                    <span className="text-[11px] text-zinc-500">{timeAgo(a.created_at)}</span>
+                    <SharePR id={a.id} label="📤" />
+                  </span>
                 </li>
               ))}
             </ul>
