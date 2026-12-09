@@ -4,6 +4,7 @@ import { SPORT_THEMES } from "@/lib/theme";
 import { notFound } from "next/navigation";
 import { BodyMap } from "@/components/BodyMap";
 import { CourtDiagram, CourtLegend } from "@/components/CourtDiagram";
+import { movementFor, movementSvg } from "@/lib/movement";
 import { FORMATS, formatForLevel, TEMPLATE_HINTS, TEMPLATES, type CourtFormat } from "@/lib/court";
 import { ConfirmButton } from "@/components/ConfirmButton";
 import { requireUser } from "@/lib/auth";
@@ -44,6 +45,7 @@ export default async function ExercisePage({ params }: { params: { id: string } 
   const courtFormat: CourtFormat = ((ex.court_diagram?.format as CourtFormat) || formatForLevel(ex.level));
   const fmt = FORMATS[courtFormat] ?? FORMATS.adulte;
   const tpl = ex.court_diagram?.template;
+  const move = movementFor(ex);
   const lvl = levelInfo(ex.level);
   const embed = embedUrl(ex.video_url);
 
@@ -101,14 +103,43 @@ export default async function ExercisePage({ params }: { params: { id: string } 
           {ex.video_url && !embed && !isVideoFile(ex.video_url) && (
             <a href={ex.video_url} target="_blank" rel="noreferrer" className="btn-ghost">Voir la vidéo ↗</a>
           )}
-          {!ex.video_url && (
+          {!tpl && (
+            <div className="card">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="card-title">🎬 Démonstration animée</h2>
+                <span className="text-xs text-zinc-500">Mouvement type : {move.label}</span>
+              </div>
+              <div className="mx-auto mt-3 max-w-md overflow-hidden rounded-2xl" dangerouslySetInnerHTML={{ __html: movementSvg(move.key, { equip: move.equip }) }} />
+              <p className="mt-2 text-xs text-zinc-500">Animation schématique du mouvement de base, de profil. Suis les consignes ci-dessous pour les détails de cet exercice.</p>
+              {!ex.video_url && (
+                <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-white/10 pt-3">
+                  <a
+                    href={`https://www.youtube.com/results?search_query=${encodeURIComponent(`${ex.name} exercice technique`)}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="btn-ghost text-sm"
+                  >
+                    🔎 Voir une vidéo sur YouTube ↗
+                  </a>
+                  {isStaff && (
+                    <form action={setExerciseVideo} className="flex min-w-[260px] flex-1 gap-2">
+                      <input type="hidden" name="id" value={ex.id} />
+                      <input name="video_url" className="input" placeholder="Coller un lien YouTube ou Vimeo" />
+                      <button className="btn-primary shrink-0">Ajouter</button>
+                    </form>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+          {tpl && !ex.video_url && (
             <div className="card flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="card-title">🎬 Démonstration</h2>
-                <p className="text-sm text-zinc-400">Pas encore de vidéo pour cet exercice.</p>
+                <h2 className="card-title">🎬 Vidéo</h2>
+                <p className="text-sm text-zinc-400">Le schéma du terrain est à droite. Pas encore de vidéo pour cet exercice.</p>
               </div>
               <a
-                href={`https://www.youtube.com/results?search_query=${encodeURIComponent(`${ex.name} exercice technique`)}`}
+                href={`https://www.youtube.com/results?search_query=${encodeURIComponent(`${ex.name} exercice tennis`)}`}
                 target="_blank"
                 rel="noreferrer"
                 className="btn-ghost"
