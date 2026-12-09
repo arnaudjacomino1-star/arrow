@@ -6,7 +6,7 @@ import type { IconName } from "@/lib/theme";
 
 const FEATURES: { icon: IconName; color: string; title: string; text: string }[] = [
   { icon: "calendar", color: "#ef4444", title: "Tes séances, prêtes à l'emploi", text: "Planifie, génère une séance en 1 clic, note tes charges et ton RPE série par série, minuteur de repos inclus." },
-  { icon: "book", color: "#7c3aed", title: "700+ exercices expliqués", text: "Muscu, CrossFit, Hyrox, haltéro, course, street workout, mobilité, tennis (Galaxie)… consignes, erreurs, schémas." },
+  { icon: "book", color: "#7c3aed", title: "900+ exercices expliqués", text: "Muscu, CrossFit, Hyrox, tennis (Galaxie), prépa physique pour 15 sports collectifs et individuels… consignes, erreurs, schémas." },
   { icon: "trophy", color: "#f59e0b", title: "Records et progression", text: "1RM estimé, toile de compétences, objectifs qui se valident tout seuls, badges et séries." },
   { icon: "heart", color: "#22c55e", title: "Forme, sommeil, nutrition", text: "Forme du matin, charge d'entraînement (ACWR), séance allégée quand tu es fatigué." },
   { icon: "users", color: "#38bdf8", title: "Ton coach dans la poche", text: "Il programme tes séances, suit tes données, t'écrit et adapte ton plan." },
@@ -46,8 +46,8 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
           </div>
           <div className="mt-6 flex flex-wrap gap-6 text-sm">
             {[
-              ["13", "sports"],
-              ["700+", "exercices"],
+              ["28", "sports"],
+              ["900+", "exercices"],
               ["📴", "marche aussi hors ligne"],
             ].map(([n, l]) => (
               <span key={l}>

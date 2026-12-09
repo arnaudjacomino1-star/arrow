@@ -138,6 +138,16 @@ export default async function CataloguePage({ searchParams }: { searchParams: SP
           </div>
         )}
 
+        {!current.sport && !current.q && (
+          <Link href="/catalogue/prepa" className="mb-6 flex items-center justify-between gap-3 rounded-2xl border border-arrow-500/40 bg-gradient-to-r from-arrow-600/20 to-transparent px-5 py-4 transition hover:border-arrow-500">
+            <span>
+              <span className="block font-display text-lg font-bold uppercase text-white">🎯 Prépa physique par sport</span>
+              <span className="text-sm text-zinc-400">Football, rugby, basket, tennis, natation, combat, ski… classés par qualité physique</span>
+            </span>
+            <span className="text-arrow-400">→</span>
+          </Link>
+        )}
+
         {counts.size > 0 && (
           <div className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
             {SPORTS.map((sp) => {

@@ -15,6 +15,32 @@ export const SPORTS = [
   { slug: "ppg", label: "PPG" },
   { slug: "pps", label: "PPS" },
   { slug: "tennis", label: "Tennis" },
+  { slug: "football", label: "Football" },
+  { slug: "rugby", label: "Rugby" },
+  { slug: "basket", label: "Basket" },
+  { slug: "handball", label: "Handball" },
+  { slug: "volley", label: "Volley" },
+  { slug: "badminton", label: "Badminton" },
+  { slug: "padel", label: "Padel" },
+  { slug: "natation", label: "Natation" },
+  { slug: "cyclisme", label: "Cyclisme" },
+  { slug: "trail", label: "Trail" },
+  { slug: "ski", label: "Ski" },
+  { slug: "combat", label: "Sports de combat" },
+  { slug: "escalade", label: "Escalade" },
+  { slug: "golf", label: "Golf" },
+  { slug: "athletisme", label: "Athlétisme" },
+] as const;
+
+/** Qualités physiques travaillées (catalogue « Prépa physique par sport »). */
+export const PREP_FOCUS = [
+  { slug: "force", label: "Force", color: "#ef4444", icon: "🏋️" },
+  { slug: "puissance", label: "Explosivité / puissance", color: "#f97316", icon: "💥" },
+  { slug: "vitesse", label: "Vitesse & appuis", color: "#38bdf8", icon: "⚡" },
+  { slug: "endurance", label: "Endurance / conditioning", color: "#22c55e", icon: "🫀" },
+  { slug: "prevention", label: "Prévention des blessures", color: "#a855f7", icon: "🛡️" },
+  { slug: "mobilite", label: "Mobilité", color: "#14b8a6", icon: "🧘" },
+  { slug: "specifique", label: "Spécifique du sport", color: "#eab308", icon: "🎯" },
 ] as const;
 
 export const GENERAL_LEVELS = [

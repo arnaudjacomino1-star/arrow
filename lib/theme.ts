@@ -69,6 +69,21 @@ export const SPORT_THEMES: Record<string, { a: string; b: string; motif: Motif; 
   ppg: { a: "#22c55e", b: "#f97316", motif: "dots", icon: "activity" },
   pps: { a: "#0ea5e9", b: "#f97316", motif: "steps", icon: "run" },
   tennis: { a: "#84cc16", b: "#f97316", motif: "court", icon: "racket" },
+  football: { a: "#16a34a", b: "#facc15", motif: "grid", icon: "activity" },
+  rugby: { a: "#15803d", b: "#7c2d12", motif: "stripes", icon: "shield" },
+  basket: { a: "#f97316", b: "#7c2d12", motif: "rings", icon: "activity" },
+  handball: { a: "#2563eb", b: "#f97316", motif: "grid", icon: "activity" },
+  volley: { a: "#facc15", b: "#2563eb", motif: "dots", icon: "activity" },
+  badminton: { a: "#22d3ee", b: "#84cc16", motif: "court", icon: "racket" },
+  padel: { a: "#0ea5e9", b: "#a3e635", motif: "court", icon: "racket" },
+  natation: { a: "#0284c7", b: "#22d3ee", motif: "waves", icon: "activity" },
+  cyclisme: { a: "#eab308", b: "#dc2626", motif: "track", icon: "activity" },
+  trail: { a: "#65a30d", b: "#92400e", motif: "steps", icon: "run" },
+  ski: { a: "#38bdf8", b: "#e0f2fe", motif: "stars", icon: "activity" },
+  combat: { a: "#b91c1c", b: "#111827", motif: "rays", icon: "flame" },
+  escalade: { a: "#ea580c", b: "#57534e", motif: "steps", icon: "activity" },
+  golf: { a: "#15803d", b: "#bef264", motif: "dots", icon: "flag" },
+  athletisme: { a: "#dc2626", b: "#2563eb", motif: "track", icon: "run" },
 };
 
 export function themeFor(pathname: string, sport?: string | null): SectionTheme {
